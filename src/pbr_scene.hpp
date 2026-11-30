@@ -15,7 +15,7 @@ class PbrScene {
 public:
     PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect);
     void controls(float aspect);
-    void draw(int width, int height) const;
+    void draw(int width, int height, const IblSettings& ibl = {}) const;
     MaterialView view() const { return view_; }
     static glm::vec3 center(int row, int col);
 

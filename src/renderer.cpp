@@ -5,6 +5,9 @@
 #include "geometry_smoke.hpp"
 #include "hdr.hpp"
 #include "hdr_smoke.hpp"
+#include "environment.hpp"
+#include "ibl_lighting.hpp"
+#include "ibl_smoke.hpp"
 #include "pbr_scene.hpp"
 #include "pbr_smoke.hpp"
 #include "path_text.hpp"
@@ -142,17 +145,18 @@ public:
 
     void controls(const Device& device, Dimensions size, bool vsync, std::optional<double> intervalMs,
                   DemoScene* scene, AssetScene* asset, PbrScene* gallery, const HdrTarget& target,
-                  float& ev, bool& clampMode) const {
+                  float& ev, bool& clampMode, IblSettings& ibl) const {
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_Once);
         ImGui::SetNextWindowSizeConstraints(ImVec2(260, 0),
             ImVec2(405, static_cast<float>(std::max(100, size.height - 24))));
-        if (ImGui::Begin("PBR-RenderLab  /  M3", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::Begin("PBR-RenderLab", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::Text("Scene: %s", gallery ? "PBR gallery" : asset ? "Assets" : scene ? "Geometry" : "Triangle (M0)");
             if (asset) asset->controls(static_cast<float>(size.fbWidth) / size.fbHeight);
             if (gallery) gallery->controls(static_cast<float>(size.fbWidth) / size.fbHeight);
             if (asset || gallery) {
                 const bool lighting = usesLightingPass(gallery ? gallery->view() : asset->view());
                 if (lighting) {
+                    if (ibl.environment) iblControls(ibl);
                     ImGui::SliderFloat("Exposure (EV)", &ev, -4, 4, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                     ImGui::Checkbox("Clamp instead of Reinhard", &clampMode);
                     if (target.color())
@@ -312,6 +316,17 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     std::optional<PbrScene> gallery;
     HdrTarget hdr;
     std::optional<Presenter> presenter;
+    std::optional<Environment> environment;
+    std::optional<EnvironmentBackground> background;
+    IblSettings ibl;
+    if (options.ibl) {
+        const auto start = Clock::now();
+        environment.emplace(assets / "shaders", loadPanorama(assets / "environments/studio_small_09_1k.hdr"));
+        background.emplace(assets / "shaders");
+        ibl.environment = &*environment;
+        std::cout << "Environment bake wall ms=" << std::chrono::duration<double, std::milli>(Clock::now()-start).count()
+                  << " (CPU load, allocation and GL submission)" << std::endl;
+    }
     float ev = options.ev;
     bool clampMode = false;
     const auto initial = dimensions(window);
@@ -360,13 +375,13 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             if (asset) handleCamera(window, asset->camera, dragging);
             if (gallery) handleCamera(window, gallery->camera, dragging);
             panel.controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr,
-                           asset ? &*asset : nullptr, gallery ? &*gallery : nullptr, hdr, ev, clampMode);
+                           asset ? &*asset : nullptr, gallery ? &*gallery : nullptr, hdr, ev, clampMode, ibl);
         }
         const MaterialView mode = gallery ? gallery->view() : asset ? asset->view() : MaterialView::BaseColor;
         const bool lighting = usesLightingPass(mode);
         if (lighting) {
             const auto& lights = gallery ? gallery->lights : asset->lights;
-            const auto format = lights.needsFloat32() ? GL_RGBA32F : GL_RGBA16F;
+            const auto format = ibl.environment || lights.needsFloat32() ? GL_RGBA32F : GL_RGBA16F;
             if (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight || hdr.format() != GLenum(format)) {
                 hdr.resize(size.fbWidth, size.fbHeight, format);
                 std::cout << "HDR " << hdr.width() << 'x' << hdr.height()
@@ -374,16 +389,21 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                           << " depthBits=" << hdr.depthBits() << std::endl;
             }
             hdr.begin();
+            if (background && ibl.background && mode == MaterialView::Lit) {
+                const auto& camera = gallery ? gallery->camera : asset->camera;
+                background->draw(ibl, camera.view(), camera.projection(size.fbWidth, size.fbHeight));
+            }
         } else beginSceneFrame(size);
         if (geometry) geometry->draw(size.fbWidth, size.fbHeight);
-        else if (asset) asset->draw(size.fbWidth, size.fbHeight);
-        else if (gallery) gallery->draw(size.fbWidth, size.fbHeight);
+        else if (asset) asset->draw(size.fbWidth, size.fbHeight, ibl);
+        else if (gallery) gallery->draw(size.fbWidth, size.fbHeight, ibl);
         else triangle->draw();
         if (lighting) presenter->draw(hdr, size.fbWidth, size.fbHeight, ev, clampMode);
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
             if (lighting) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
-            if (gallery) {
+            if (environment) verifyIbl(assets, *environment);
+            else if (gallery) {
                 if (mode == MaterialView::Metallic || mode == MaterialView::Roughness)
                     verifyGalleryData(*gallery, mode, size.fbWidth, size.fbHeight);
                 verifyPbrPixels(assets, *presenter, size.fbWidth, size.fbHeight);
@@ -420,7 +440,7 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
 #endif
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
     using Window = std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)>;
-    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab M3", nullptr, nullptr), glfwDestroyWindow);
+    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab Material Lab", nullptr, nullptr), glfwDestroyWindow);
     if (!window) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
     glfwMakeContextCurrent(window.get());
     if (glfwGetCurrentContext() != window.get()) throw std::runtime_error("Cannot make OpenGL context current");

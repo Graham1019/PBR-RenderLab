@@ -16,13 +16,14 @@ int main(int argc, char* argv[]) {
         const std::vector<std::filesystem::path> args(argv + 1, argv + argc);
         const auto options = renderlab::parseOptions(args);
         if (options.help) {
-            std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
+            std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ibl] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
                          "       pbr_renderlab --help\n"
                          "  --scene NAME        geometry (default), triangle, assets or pbr\n"
                          "  --assets DIRECTORY  Runtime asset root (default: assets beside executable)\n"
                          "  --model PATH        Import a static glTF/GLB and select the assets scene\n"
                          "  --view MODE         Material view: lit, diffuse, specular, f0, base, metallic, roughness, ao, emissive, normal, mapped, uv\n"
                          "  --smoke             Draw and check pixels in a real OpenGL context\n"
+                         "  --ibl               Bake and enable static environment light (ibl-diffuse, ibl-specular views)\n"
                          "  --no-normal-map     Start imported asset with normal mapping disabled\n"
                          "  --ev VALUE          Initial lighting exposure in stops [-4,4], default 0\n"
                          "  --capture FILE.ppm  Write the final smoke frame before UI and test fixtures\n"

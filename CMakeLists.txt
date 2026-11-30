@@ -37,14 +37,15 @@ add_library(renderlab_asset_codecs STATIC
     third_party/mikktspace/mikktspace.c)
 target_include_directories(renderlab_asset_codecs SYSTEM PUBLIC
     third_party/cgltf third_party/stb third_party/mikktspace)
-add_library(renderlab_import STATIC src/asset.cpp src/asset_image.cpp src/asset_tangents.cpp)
+add_library(renderlab_import STATIC src/panorama.cpp src/asset.cpp src/asset_image.cpp src/asset_tangents.cpp)
 target_link_libraries(renderlab_import PUBLIC renderlab_geometry PRIVATE renderlab_asset_codecs)
 renderlab_target_defaults(renderlab_import)
 
 add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
     src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
     src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp
-    src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp)
+    src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp
+    src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp)
 renderlab_target_defaults(renderlab_renderer)
 target_compile_definitions(renderlab_renderer PRIVATE
     GLFW_INCLUDE_NONE
@@ -94,6 +95,15 @@ if(BUILD_TESTING)
     add_test(NAME asset.rejections COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/asset_rejections.py" $<TARGET_FILE:renderlab_asset_tests>
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/models/diagnostic/diagnostic.gltf")
+    add_executable(renderlab_panorama_tests tests/panorama_tests.cpp)
+    renderlab_target_defaults(renderlab_panorama_tests)
+    target_link_libraries(renderlab_panorama_tests PRIVATE renderlab_import)
+    add_test(NAME ibl.panorama COMMAND renderlab_panorama_tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/environments/studio_small_09_1k.hdr")
+    add_executable(renderlab_ibl_tests tests/ibl_tests.cpp)
+    renderlab_target_defaults(renderlab_ibl_tests)
+    target_link_libraries(renderlab_ibl_tests PRIVATE renderlab_geometry)
+    add_test(NAME ibl.math COMMAND renderlab_ibl_tests)
     add_executable(renderlab_brdf_tests tests/brdf_tests.cpp)
     renderlab_target_defaults(renderlab_brdf_tests)
     target_link_libraries(renderlab_brdf_tests PRIVATE renderlab_geometry)

@@ -13,6 +13,7 @@ struct Options {
     Scene scene = Scene::Geometry;
     bool help = false;
     bool smoke = false;
+    bool ibl = false;
     bool normalMap = true;
     int frames = 3;
     float ev = 0;

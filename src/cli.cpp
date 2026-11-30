@@ -70,6 +70,8 @@ Options parseOptions(std::span<const fs::path> args) {
             options.help = true;
         } else if (flag == "--smoke") {
             options.smoke = true;
+        } else if (flag == "--ibl") {
+            options.ibl = true;
         } else if (flag == "--no-normal-map") {
             options.normalMap = false;
         } else if (flag == "--scene") {
@@ -101,7 +103,7 @@ Options parseOptions(std::span<const fs::path> args) {
             const auto view = utf8Text(args[i]);
             if (view != "base" && view != "metallic" && view != "roughness" && view != "ao" &&
                 view != "emissive" && view != "normal" && view != "mapped" && view != "uv" &&
-                view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
+                view != "ibl-diffuse" && view != "ibl-specular" && view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
                 throw std::invalid_argument("Unknown asset view: " + view);
             }
             options.view = view;
@@ -117,6 +119,12 @@ Options parseOptions(std::span<const fs::path> args) {
         }
     }
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
+    if (!hasScene && options.ibl && !options.model && !options.view) options.scene = Scene::Pbr;
+    if (options.ibl && options.scene != Scene::Pbr && options.scene != Scene::Assets)
+        throw std::invalid_argument("--ibl requires a material scene");
+    if ((options.view == "ibl-diffuse" || options.view == "ibl-specular") && !options.ibl)
+        throw std::invalid_argument("IBL component views require --ibl");
+    if (options.ibl && !options.view) options.view = "lit";
     if (!options.normalMap && options.scene != Scene::Assets)
         throw std::invalid_argument("--no-normal-map requires the assets scene");
     if (options.model && options.scene != Scene::Assets)

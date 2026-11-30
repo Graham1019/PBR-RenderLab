@@ -23,6 +23,12 @@ uniform vec3 uDirectionalRGB;
 uniform vec4 uPointPositionNear[4]; // xyz in metres, w = minimum distance squared.
 uniform vec3 uPointRGB[4];
 
+uniform samplerCube uIrradiance;
+uniform samplerCube uPrefilter;
+uniform sampler2D uBrdfLut;
+uniform mat3 uWorldToEnvironment;
+uniform vec3 uEnvironmentWeights; // diffuse multiplier, specular multiplier, last prefilter mip
+
 const float PI = 3.141592653589793;
 
 // Scale first so the squared length stays in [1,3]. A zero result has no direction.
@@ -114,7 +120,7 @@ void main() {
     case 9: color = 0.5 * t + 0.5; break;
     case 10: color = 0.5 * b + 0.5; break;
     case 11: color = vec3(base.a); break;
-    case 12: case 13: case 14: {
+    case 12: case 13: case 14: case 16: case 17: {
         vec3 normal = mappedNormal(n, t, b);
         vec3 eye = unitDirection(uEye - worldPosition, 1e-8);
         vec3 diffuse = vec3(0), specular = vec3(0);
@@ -131,7 +137,23 @@ void main() {
             addLight(normal, eye, unitDirection(delta, 1e-8), incident,
                      base.rgb, mr.x, r, f0, diffuse, specular);
         }
-        color = uMode == 13 ? diffuse : uMode == 14 ? specular : diffuse + specular + emissive;
+        vec3 diffuseIBL = vec3(0.0), specularIBL = vec3(0.0);
+        float nv = clamp(dot(normal, eye), 0.0, 1.0);
+        if (nv > 0.0 && uEnvironmentWeights.x > 0.0) {
+            // The diffuse cubemap stores irradiance / PI. E/PI for a constant sky equals its radiance.
+            vec3 irradiance = texture(uIrradiance, uWorldToEnvironment * normal).rgb;
+            diffuseIBL = (1.0 - f0) * (1.0 - mr.x) * base.rgb * irradiance * ao * uEnvironmentWeights.x;
+        }
+        if (nv > 0.0 && uEnvironmentWeights.y > 0.0) {
+            vec3 reflection = uWorldToEnvironment * reflect(-eye, normal);
+            float lod = ((r - 0.1) / 0.9) * uEnvironmentWeights.z;
+            vec3 prefiltered = textureLod(uPrefilter, reflection, lod).rgb;
+            vec2 ab = texture(uBrdfLut, vec2(nv, r)).rg;
+            specularIBL = prefiltered * (f0 * ab.x + ab.y) * uEnvironmentWeights.y;
+        }
+        color = uMode == 13 ? diffuse : uMode == 14 ? specular :
+                uMode == 16 ? diffuseIBL : uMode == 17 ? specularIBL :
+                diffuse + specular + emissive + diffuseIBL + specularIBL;
         break;
     }
     case 15: color = mix(vec3(0.04), base.rgb, mr.x); break;

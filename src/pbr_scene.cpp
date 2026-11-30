@@ -15,6 +15,8 @@ constexpr std::array views{
     ViewOption{"lit", "Lit / Combined", MaterialView::Lit},
     ViewOption{"diffuse", "Direct Diffuse", MaterialView::DirectDiffuse},
     ViewOption{"specular", "Direct Specular", MaterialView::DirectSpecular},
+    ViewOption{"ibl-diffuse", "Diffuse IBL", MaterialView::IblDiffuse},
+    ViewOption{"ibl-specular", "Specular IBL", MaterialView::IblSpecular},
     ViewOption{"f0", "F0 (linear reflectance)", MaterialView::F0},
     ViewOption{"base", "Base Color", MaterialView::BaseColor},
     ViewOption{"metallic", "Metallic", MaterialView::Metallic},
@@ -64,8 +66,8 @@ void PbrScene::resetLayout(float aspect) {
     lights = defaultLighting({}, layoutRadius());
 }
 
-void PbrScene::draw(int width, int height) const {
-    program_.begin(camera.view(), camera.projection(width, height), view_, false, lights, camera.position());
+void PbrScene::draw(int width, int height, const IblSettings& ibl) const {
+    program_.begin(camera.view(), camera.projection(width, height), view_, false, lights, camera.position(), ibl);
     const auto drawSphere = [this](glm::vec3 position, glm::vec3 color, float m, float r) {
         program_.transform(glm::translate(glm::mat4(1), position), glm::mat3(1));
         program_.factors(glm::vec4(color, 1), {m, r, 1, 1}, glm::vec3(0), 0);

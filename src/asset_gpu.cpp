@@ -1,4 +1,5 @@
 #include "asset_gpu.hpp"
+#include "environment.hpp"
 
 #include <glm/matrix.hpp>
 
@@ -135,13 +136,20 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
       applyNormal_(program_.required("uApplyNormal")), present_(program_.required("uTextures")),
       baseColorFactor_(program_.required("uBaseColorFactor")), surface_(program_.required("uSurface")),
       emissiveFactor_(program_.required("uEmissiveFactor")), eye_(program_.required("uEye")),
-      direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")) {
+      direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")),
+      environmentWeights_(program_.required("uEnvironmentWeights")),
+      worldToEnvironment_(program_.required("uWorldToEnvironment")) {
     constexpr std::array uniforms{
         "uBaseColor", "uMetallicRoughness", "uNormalMap", "uOcclusion", "uEmissive"
     };
     for (std::size_t slot = 0; slot < uniforms.size(); ++slot) {
         program_.set(program_.required(uniforms[slot]), static_cast<int>(slot));
     }
+
+    // Samplers of different texture targets must always use separate units, including disabled views.
+    program_.set(program_.required("uIrradiance"), 5);
+    program_.set(program_.required("uPrefilter"), 6);
+    program_.set(program_.required("uBrdfLut"), 7);
 
     points_.reserve(Lighting::pointCount);
     for (std::size_t i = 0; i < Lighting::pointCount; ++i) {
@@ -152,7 +160,7 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
 }
 
 void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
-                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const {
+                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl) const {
     program_.use();
     program_.set(viewProjection_, projection * view);
     program_.set(mode_, static_cast<int>(mode));
@@ -161,14 +169,29 @@ void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, 
     lights.validate();
     if (!(std::isfinite(eye.x) && std::isfinite(eye.y) && std::isfinite(eye.z)))
         throw std::invalid_argument("Direct lighting requires a finite eye position");
+    glm::vec3 weights(0);
+    if (ibl.environment) {
+        program_.set(worldToEnvironment_, ibl.worldToEnvironment());
+        weights = {ibl.diffuse ? ibl.intensity : 0.f, ibl.specular ? ibl.intensity : 0.f,
+                   static_cast<float>(ibl.environment->levels() - 1)};
+        glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, ibl.environment->irradiance());
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, ibl.environment->prefiltered());
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, ibl.environment->lut());
+        glActiveTexture(GL_TEXTURE0);
+    }
+    program_.set(environmentWeights_, weights);
     program_.set(eye_, eye);
     const auto& sun = lights.directional;
     program_.set(direction_, sun.direction);
-    program_.set(directionalRGB_, sun.color * (sun.enabled ? sun.intensity : 0.f));
+    program_.set(directionalRGB_, sun.color * (sun.enabled && ibl.direct ? sun.intensity : 0.f));
     for (std::size_t i = 0; i < points_.size(); ++i) {
         const auto& p = lights.points[i];
         program_.set(points_[i].positionNear, glm::vec4(p.position, p.minDistance * p.minDistance));
-        program_.set(points_[i].rgb, p.color * (p.enabled ? p.intensity : 0.f));
+        program_.set(points_[i].rgb, p.color * (p.enabled && ibl.direct ? p.intensity : 0.f));
     }
 }
 
@@ -228,8 +251,8 @@ AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asse
 }
 
 void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
-                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const {
-    program_.begin(view, projection, mode, normalMapEnabled, lights, eye);
+                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl) const {
+    program_.begin(view, projection, mode, normalMapEnabled, lights, eye, ibl);
     for (const auto& instance : instances_) {
         program_.transform(instance.model, instance.normal);
         for (const auto& primitive : meshes_[instance.mesh]) {

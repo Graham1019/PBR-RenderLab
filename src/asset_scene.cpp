@@ -54,8 +54,8 @@ AssetScene::AssetScene(const std::filesystem::path& assets, const std::optional<
     load(path, aspect);
 }
 
-void AssetScene::draw(int width, int height) const {
-    model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_, lights, camera.position());
+void AssetScene::draw(int width, int height, const IblSettings& ibl) const {
+    model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_, lights, camera.position(), ibl);
 }
 
 int AssetScene::verifyDisplayedFixture(int width, int height) const {

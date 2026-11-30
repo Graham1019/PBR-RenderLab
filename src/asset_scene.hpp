@@ -13,7 +13,7 @@ struct AssetScene {
     AssetScene(const std::filesystem::path& assets, const std::optional<std::filesystem::path>& model,
                const std::optional<std::string>& initialView, float aspect, bool normalMap = true);
     void controls(float aspect);
-    void draw(int width, int height) const;
+    void draw(int width, int height, const IblSettings& ibl = {}) const;
     int verifyDisplayedFixture(int width, int height) const;
 
     OrbitCamera camera;

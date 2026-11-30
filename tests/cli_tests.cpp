@@ -31,6 +31,11 @@ void testOptions() {
     const Arguments geometry = {"--scene", "geometry"};
     check(renderlab::parseOptions(triangle).scene == renderlab::Scene::Triangle, "Select triangle regression");
     check(renderlab::parseOptions(geometry).scene == renderlab::Scene::Geometry, "Select geometry explicitly");
+    const Arguments ibl = {"--ibl"};
+    check(renderlab::parseOptions(ibl).scene == renderlab::Scene::Pbr && renderlab::parseOptions(ibl).view == "lit",
+          "IBL opens the lit gallery");
+    expectInvalid({"--scene", "triangle", "--ibl"}, "IBL on the triangle");
+    expectInvalid({"--view", "ibl-specular"}, "environment view without environment");
     const Arguments pbr = {"--scene", "pbr", "--view", "specular", "--ev", "-1.5"};
     const auto gallery = renderlab::parseOptions(pbr);
     check(gallery.scene == renderlab::Scene::Pbr && gallery.ev == -1.5f && gallery.view == "specular",

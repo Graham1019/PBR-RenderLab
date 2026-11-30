@@ -61,4 +61,4 @@ de87e74107df766ce68108801262bd8d53899414236b59810509a8fc2a51e288  mikktspace/mik
 17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0  mikktspace/mikktspace.h
 ```
 
-项目封装将 stb_image 限于内存 PNG/JPEG 解码，设置尺寸与临时分配上限。cgltf 使用带预算的解析分配器，并检查整数语法与可表示范围。[stb_image 配置](../third_party/stb/implementation.c) · [cgltf 配置](../third_party/cgltf/implementation.c)
+项目封装用同一固定版本的 stb_image 在内存中解码 glTF 的 PNG/JPEG 和独立环境的 Radiance HDR，设置尺寸与临时分配上限。cgltf 使用带预算的解析分配器，并检查整数语法与可表示范围。[stb_image 配置](../third_party/stb/implementation.c) · [cgltf 配置](../third_party/cgltf/implementation.c)

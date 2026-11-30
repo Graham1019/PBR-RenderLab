@@ -3,17 +3,19 @@
 #include "asset.hpp"
 #include "gpu.hpp"
 #include "lighting.hpp"
+#include "ibl_lighting.hpp"
 
 namespace renderlab {
 
 enum class MaterialView {
     BaseColor, Metallic, Roughness, Occlusion, Emissive, GeometricNormal,
     MappedNormal, UV0, LinearBaseColor, Tangent, Bitangent, BaseAlpha,
-    Lit, DirectDiffuse, DirectSpecular, F0
+    Lit, DirectDiffuse, DirectSpecular, F0, IblDiffuse, IblSpecular
 };
 
 constexpr bool usesLightingPass(MaterialView mode) {
-    return mode == MaterialView::Lit || mode == MaterialView::DirectDiffuse || mode == MaterialView::DirectSpecular;
+    return mode == MaterialView::Lit || mode == MaterialView::DirectDiffuse || mode == MaterialView::DirectSpecular ||
+           mode == MaterialView::IblDiffuse || mode == MaterialView::IblSpecular;
 }
 
 // The same material and light uniforms serve imported primitives, procedural spheres and probes.
@@ -21,7 +23,7 @@ class MaterialProgram {
 public:
     explicit MaterialProgram(const std::filesystem::path& shaderDir);
     void begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
-               bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const;
+               bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl = {}) const;
     void transform(const glm::mat4& model, const glm::mat3& normal) const;
     void factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emissive, int textures) const;
 
@@ -30,6 +32,7 @@ private:
     ShaderProgram::Uniform viewProjection_, model_, normal_, mode_, applyNormal_;
     ShaderProgram::Uniform present_, baseColorFactor_, surface_, emissiveFactor_;
     ShaderProgram::Uniform eye_, direction_, directionalRGB_;
+    ShaderProgram::Uniform environmentWeights_, worldToEnvironment_;
     struct PointUniforms { ShaderProgram::Uniform positionNear, rgb; };
     std::vector<PointUniforms> points_;
 };
@@ -57,7 +60,7 @@ public:
     AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset);
     void draw(const glm::mat4& view, const glm::mat4& projection,
               MaterialView mode, bool normalMapEnabled = true,
-              const Lighting& lights = {}, glm::vec3 eye = {}) const;
+              const Lighting& lights = {}, glm::vec3 eye = {}, const IblSettings& ibl = {}) const;
     std::size_t textureCount() const { return textures_.size(); }
 
 private:
