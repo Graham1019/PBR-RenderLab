@@ -26,6 +26,14 @@ void expectInvalid(Arguments args, const char* description) {
 }
 
 void testOptions() {
+    check(renderlab::parseOptions({}).scene == renderlab::Scene::Geometry, "Default scene must be geometry");
+    const Arguments triangle = {"--scene", "triangle", "--smoke"};
+    const Arguments geometry = {"--scene", "geometry"};
+    check(renderlab::parseOptions(triangle).scene == renderlab::Scene::Triangle, "Select triangle regression");
+    check(renderlab::parseOptions(geometry).scene == renderlab::Scene::Geometry, "Select geometry explicitly");
+    expectInvalid({"--scene"}, "missing scene name");
+    expectInvalid({"--scene", "sphere"}, "unknown scene name");
+    expectInvalid({"--scene", "triangle", "--scene", "geometry"}, "repeated scene option");
     expectInvalid({"--unknown"}, "unknown option");
     expectInvalid({"--smoke", "--frames"}, "missing frame count");
     expectInvalid({"--smoke", "--frames", "0"}, "zero frames");

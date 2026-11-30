@@ -1,25 +1,18 @@
 #pragma once
 
-#include <glad/gl.h>
-
-#include <filesystem>
+#include "gpu.hpp"
 
 namespace renderlab {
 
 class Triangle {
 public:
-    Triangle() = default;
-    ~Triangle();
-    Triangle(const Triangle&) = delete;
-    Triangle& operator=(const Triangle&) = delete;
-
-    void initialize(const std::filesystem::path& shaders);
+    explicit Triangle(const std::filesystem::path& shaderDir);
     void draw() const;
 
 private:
-    GLuint program_ = 0;
-    GLuint vao_ = 0;
-    GLuint vbo_ = 0;
+    ShaderProgram program_;
+    Buffer vertices_;
+    VertexArray vao_;
 };
 
 } // namespace renderlab

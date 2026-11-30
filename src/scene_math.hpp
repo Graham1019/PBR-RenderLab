@@ -1,0 +1,42 @@
+#pragma once
+
+#include <glm/mat3x3.hpp>
+#include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
+
+namespace renderlab {
+
+struct Transform {
+    glm::vec3 translation{0.0f};
+    glm::vec3 rotationDegrees{0.0f};
+    glm::vec3 scale{1.0f};
+
+    // Column vectors: T * Rz * Ry * Rx * S. Only positive, well-scaled axes.
+    glm::mat4 model() const;
+    glm::mat3 normalMatrix() const;
+};
+
+class OrbitCamera {
+public:
+    glm::vec3 position() const;
+    glm::vec3 target() const { return {0.0f, 0.8f, 0.0f}; }
+    float yawDegrees() const { return yaw_; }
+    float pitchDegrees() const { return pitch_; }
+    float distance() const { return distance_; }
+    float fovDegrees() const { return 48.0f; }
+    float nearPlane() const { return 0.1f; }
+    float farPlane() const { return 100.0f; }
+
+    glm::mat4 view() const;
+    glm::mat4 projection(int width, int height) const;
+    void orbit(float yawDeltaDegrees, float pitchDeltaDegrees);
+    void zoom(float scroll);
+    void reset();
+
+private:
+    float yaw_ = 20.0f;
+    float pitch_ = 19.0f;
+    float distance_ = 8.0f;
+};
+
+} // namespace renderlab

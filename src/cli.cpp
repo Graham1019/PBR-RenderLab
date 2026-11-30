@@ -62,12 +62,20 @@ int parseFrames(const fs::path& argument) {
 Options parseOptions(std::span<const fs::path> args) {
     Options options;
     bool hasFrames = false;
+    bool hasScene = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto flag = utf8Text(args[i]);
         if (flag == "--help") {
             options.help = true;
         } else if (flag == "--smoke") {
             options.smoke = true;
+        } else if (flag == "--scene") {
+            if (hasScene || i + 1 == args.size()) throw std::invalid_argument("Expected one --scene NAME argument");
+            const auto scene = utf8Text(args[++i]);
+            if (scene == "geometry") options.scene = Scene::Geometry;
+            else if (scene == "triangle") options.scene = Scene::Triangle;
+            else throw std::invalid_argument("--scene expects geometry or triangle");
+            hasScene = true;
         } else if (flag == "--frames") {
             if (hasFrames || i + 1 == args.size()) {
                 throw std::invalid_argument("Expected one --frames N argument");
