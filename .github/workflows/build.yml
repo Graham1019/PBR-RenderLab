@@ -1,0 +1,36 @@
+name: Build and CPU checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.runner }} / ${{ matrix.build }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            configure: mac-debug
+            build: mac-debug
+          - runner: windows-2022
+            configure: windows-vs2022
+            build: windows-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Configure
+        run: cmake --preset ${{ matrix.configure }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.build }} --parallel
+      - name: Run CPU tests
+        run: ctest --preset ${{ matrix.build }} --output-on-failure --no-tests=error
