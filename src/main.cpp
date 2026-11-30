@@ -16,10 +16,12 @@ int main(int argc, char* argv[]) {
         const std::vector<std::filesystem::path> args(argv + 1, argv + argc);
         const auto options = renderlab::parseOptions(args);
         if (options.help) {
-            std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--smoke [--frames N]]\n"
+            std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--smoke [--frames N]]\n"
                          "       pbr_renderlab --help\n"
-                         "  --scene NAME        geometry (default) or triangle (M0 regression)\n"
-                         "  --assets DIRECTORY  Shader asset root (default: assets beside executable)\n"
+                         "  --scene NAME        geometry (default), assets, or triangle\n"
+                         "  --assets DIRECTORY  Runtime asset root (default: assets beside executable)\n"
+                         "  --model PATH        Import a static glTF/GLB and select the assets scene\n"
+                         "  --view MODE         Asset view: base, metallic, roughness, ao, emissive, normal, mapped, uv\n"
                          "  --smoke             Draw and check pixels in a real OpenGL context\n"
                          "  --frames N          Exit after N smoke frames (positive integer, default 3)\n"
                          "  --help              Print usage without opening a window\n";

@@ -2,12 +2,12 @@
 
 ## 范围
 
-按 [路线图](docs/ROADMAP.md) 的单一阶段工作。macOS 是主开发平台，Windows/MSVC 是副验证平台。M1 在 C++20、OpenGL 4.1 Core 和 GLSL 410 core 上实现索引几何、轨道相机、变换、资源所有权与深度/法线验证，保留 M0 彩色三角形回归。让封装围绕当前的具体资源及其所有权展开。
+按 [路线图](docs/ROADMAP.md) 的单一阶段工作。macOS 是主开发平台，Windows/MSVC 是副验证平台。M2 在 C++20、OpenGL 4.1 Core 和 GLSL 410 core 上实现静态 glTF 资产导入、纹理所有权与材质输入验证，保留 M1 索引几何、深度和法线以及 M0 彩色三角形回归。让封装围绕当前的具体资源及其所有权展开。
 
 ## 分支与交付
 
 - 每个阶段开始前检查当前工作区和远端，保留用户修改。确认上阶段已合并，获取最新的 `origin/main`，从该提交创建短期阶段分支。
-- 每个阶段用独立 Draft PR 直接指向 `main`。当前 M1 使用 `feat/m1-geometry-foundation`。M2 等待 M1 合并后开始。
+- 每个阶段用独立 Draft PR 直接指向 `main`。当前 M2 使用 `feat/m2-asset-material-foundation`。M3 等待 M2 合并后另行开始。
 - 同一阶段继续更新原分支和 PR。自动合并、发布以及更改仓库可见性需要用户另行授权。
 
 ## 实现与验证

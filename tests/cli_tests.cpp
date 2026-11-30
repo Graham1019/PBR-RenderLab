@@ -34,6 +34,13 @@ void testOptions() {
     expectInvalid({"--scene"}, "missing scene name");
     expectInvalid({"--scene", "sphere"}, "unknown scene name");
     expectInvalid({"--scene", "triangle", "--scene", "geometry"}, "repeated scene option");
+    const Arguments model = {"--model", fs::path(u8"模型 A.glb"), "--view", "mapped"};
+    const auto imported = renderlab::parseOptions(model);
+    check(imported.scene == renderlab::Scene::Assets && imported.model == fs::path(u8"模型 A.glb")
+              && imported.view == "mapped", "Model selects assets and preserves native path");
+    expectInvalid({"--scene", "triangle", "--model", "a.glb"}, "model with triangle scene");
+    expectInvalid({"--view", "pbr"}, "unknown material view");
+    expectInvalid({"--model", "a.glb", "--model", "b.gltf"}, "duplicate model");
     expectInvalid({"--unknown"}, "unknown option");
     expectInvalid({"--smoke", "--frames"}, "missing frame count");
     expectInvalid({"--smoke", "--frames", "0"}, "zero frames");

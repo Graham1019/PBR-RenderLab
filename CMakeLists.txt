@@ -5,8 +5,12 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build configuration" FORCE)
 endif()
 
-include(cmake/Dependencies.cmake)
 include(CTest)
+if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    # GLFW uses Objective-C .m files and the native window probe uses Objective-C++ .mm.
+    enable_language(OBJC OBJCXX)
+endif()
+include(cmake/Dependencies.cmake)
 
 function(renderlab_target_defaults target)
     target_compile_features(${target} PRIVATE cxx_std_20)
@@ -28,31 +32,65 @@ target_include_directories(renderlab_geometry PUBLIC src)
 target_link_libraries(renderlab_geometry PUBLIC renderlab_glm)
 renderlab_target_defaults(renderlab_geometry)
 
-add_executable(pbr_renderlab src/main.cpp src/renderer.cpp src/triangle.cpp
-    src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp)
-renderlab_target_defaults(pbr_renderlab)
-target_compile_definitions(pbr_renderlab PRIVATE
+add_library(renderlab_asset_codecs STATIC
+    third_party/cgltf/implementation.c third_party/stb/implementation.c
+    third_party/mikktspace/mikktspace.c)
+target_include_directories(renderlab_asset_codecs SYSTEM PUBLIC
+    third_party/cgltf third_party/stb third_party/mikktspace)
+add_library(renderlab_import STATIC src/asset.cpp src/asset_image.cpp src/asset_tangents.cpp)
+target_link_libraries(renderlab_import PUBLIC renderlab_geometry PRIVATE renderlab_asset_codecs)
+renderlab_target_defaults(renderlab_import)
+
+add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
+    src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
+    src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp)
+renderlab_target_defaults(renderlab_renderer)
+target_compile_definitions(renderlab_renderer PRIVATE
     GLFW_INCLUDE_NONE
     RENDERLAB_BUILD_CONFIG="$<CONFIG>"
 )
-target_link_libraries(pbr_renderlab PRIVATE renderlab_cli renderlab_geometry renderlab_glad renderlab_imgui glfw)
+target_link_libraries(renderlab_renderer PUBLIC renderlab_cli PRIVATE renderlab_import renderlab_glad renderlab_imgui glfw)
+add_executable(pbr_renderlab src/main.cpp)
+renderlab_target_defaults(pbr_renderlab)
+target_link_libraries(pbr_renderlab PRIVATE renderlab_renderer)
 
 set(runtime_dir "${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>")
 set_target_properties(pbr_renderlab PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}")
-# Also synchronize a shader-only edit when the executable is already up to date.
+# Refresh independently of linker timestamps, including newly added runtime files.
 add_custom_target(renderlab_assets
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${runtime_dir}/assets/shaders"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${runtime_dir}/assets"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${runtime_dir}/assets/licenses"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${glfw_SOURCE_DIR}/LICENSE.md" "${runtime_dir}/assets/licenses/GLFW.md"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${glm_SOURCE_DIR}/copying.txt" "${runtime_dir}/assets/licenses/GLM.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${imgui_SOURCE_DIR}/LICENSE.txt" "${runtime_dir}/assets/licenses/ImGui.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf/LICENSE" "${runtime_dir}/assets/licenses/cgltf.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb/LICENSE" "${runtime_dir}/assets/licenses/stb.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/third_party/mikktspace/mikktspace.h" "${runtime_dir}/assets/licenses/mikktspace.h"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/triangle.vert"
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/triangle.frag"
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/geometry.vert"
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/geometry.frag"
-        "${runtime_dir}/assets/shaders"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/glad/LICENSE"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/glad/CC0-1.0.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/glad/Apache-2.0.txt" "${runtime_dir}/assets/licenses"
     VERBATIM
 )
 add_dependencies(pbr_renderlab renderlab_assets)
 
 if(BUILD_TESTING)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        add_executable(renderlab_window_close tests/window_close_macos.mm)
+        set_target_properties(renderlab_window_close PROPERTIES OBJCXX_STANDARD 20
+            OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}")
+        target_compile_options(renderlab_window_close PRIVATE -Wall -Wextra -Wpedantic -fobjc-arc)
+        target_link_libraries(renderlab_window_close PRIVATE renderlab_renderer "-framework Cocoa")
+        add_dependencies(renderlab_window_close renderlab_assets)
+    endif()
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_executable(renderlab_asset_tests tests/asset_tests.cpp)
+    renderlab_target_defaults(renderlab_asset_tests)
+    target_link_libraries(renderlab_asset_tests PRIVATE renderlab_import)
+    add_test(NAME asset.import COMMAND renderlab_asset_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets/models")
+    add_test(NAME asset.rejections COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/asset_rejections.py" $<TARGET_FILE:renderlab_asset_tests>
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/models/diagnostic/diagnostic.gltf")
     add_executable(renderlab_geometry_tests tests/geometry_tests.cpp)
     renderlab_target_defaults(renderlab_geometry_tests)
     target_link_libraries(renderlab_geometry_tests PRIVATE renderlab_geometry)

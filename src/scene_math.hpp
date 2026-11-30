@@ -19,21 +19,25 @@ struct Transform {
 class OrbitCamera {
 public:
     glm::vec3 position() const;
-    glm::vec3 target() const { return {0.0f, 0.8f, 0.0f}; }
+    glm::vec3 target() const { return target_; }
     float yawDegrees() const { return yaw_; }
     float pitchDegrees() const { return pitch_; }
     float distance() const { return distance_; }
     float fovDegrees() const { return 48.0f; }
-    float nearPlane() const { return 0.1f; }
-    float farPlane() const { return 100.0f; }
+    float nearPlane() const { return near_; }
+    float farPlane() const { return far_; }
 
     glm::mat4 view() const;
     glm::mat4 projection(int width, int height) const;
     void orbit(float yawDeltaDegrees, float pitchDeltaDegrees);
     void zoom(float scroll);
     void reset();
+    void frameBounds(glm::vec3 low, glm::vec3 high, float aspect);
 
 private:
+    glm::vec3 target_{0.0f, 0.8f, 0.0f};
+    float homeDistance_ = 8.0f, minDistance_ = 1.5f, maxDistance_ = 30.0f;
+    float near_ = 0.1f, far_ = 100.0f;
     float yaw_ = 20.0f;
     float pitch_ = 19.0f;
     float distance_ = 8.0f;

@@ -128,7 +128,7 @@ void setFloatAttribute(GLuint location, GLint components, GLsizei stride, std::s
                           reinterpret_cast<const void*>(offset));
 }
 
-ShaderProgram::ShaderProgram() : id_(glCreateProgram()) {
+ShaderProgram::ShaderProgram() : identity_(std::make_shared<const char>(0)), id_(glCreateProgram()) {
     if (!id_) throw std::runtime_error("glCreateProgram failed");
 }
 
@@ -164,11 +164,13 @@ ShaderProgram::~ShaderProgram() {
     if (id_) glDeleteProgram(id_);
 }
 
-ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept : id_(std::exchange(other.id_, 0)) {}
+ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept
+    : identity_(std::move(other.identity_)), id_(std::exchange(other.id_, 0)) {}
 
 ShaderProgram& ShaderProgram::operator=(ShaderProgram&& other) noexcept {
     if (this != &other) {
         if (id_) glDeleteProgram(id_);
+        identity_ = std::move(other.identity_);
         id_ = std::exchange(other.id_, 0);
     }
     return *this;
@@ -181,7 +183,7 @@ void ShaderProgram::use() const {
 
 ShaderProgram::Uniform ShaderProgram::optional(const char* name) const {
     if (!id_) throw std::logic_error("Cannot look up a uniform in a moved-from program");
-    return {id_, glGetUniformLocation(id_, name)};
+    return {identity_, glGetUniformLocation(id_, name)};
 }
 
 ShaderProgram::Uniform ShaderProgram::required(const char* name) const {
@@ -190,28 +192,35 @@ ShaderProgram::Uniform ShaderProgram::required(const char* name) const {
     return result;
 }
 
-GLint ShaderProgram::location(Uniform uniform) const {
-    if (!id_ || uniform.owner_ != id_) throw std::logic_error("Uniform belongs to a different program");
+GLint ShaderProgram::location(const Uniform& uniform) const {
+    if (uniform.owner_.expired()) throw std::logic_error("Uniform owner has expired");
+    if (!id_ || uniform.owner_.owner_before(identity_) || identity_.owner_before(uniform.owner_)) {
+        throw std::logic_error("Uniform belongs to a different program");
+    }
     return uniform.location_; // OpenGL ignores -1 for an inactive optional uniform.
 }
 
-void ShaderProgram::set(Uniform uniform, const glm::mat4& value) const {
+void ShaderProgram::set(const Uniform& uniform, const glm::mat4& value) const {
     glProgramUniformMatrix4fv(id_, location(uniform), 1, GL_FALSE, glm::value_ptr(value));
 }
 
-void ShaderProgram::set(Uniform uniform, const glm::mat3& value) const {
+void ShaderProgram::set(const Uniform& uniform, const glm::mat3& value) const {
     glProgramUniformMatrix3fv(id_, location(uniform), 1, GL_FALSE, glm::value_ptr(value));
 }
 
-void ShaderProgram::set(Uniform uniform, const glm::vec3& value) const {
+void ShaderProgram::set(const Uniform& uniform, const glm::vec4& value) const {
+    glProgramUniform4fv(id_, location(uniform), 1, glm::value_ptr(value));
+}
+
+void ShaderProgram::set(const Uniform& uniform, const glm::vec3& value) const {
     glProgramUniform3fv(id_, location(uniform), 1, glm::value_ptr(value));
 }
 
-void ShaderProgram::set(Uniform uniform, int value) const {
+void ShaderProgram::set(const Uniform& uniform, int value) const {
     glProgramUniform1i(id_, location(uniform), value);
 }
 
-void ShaderProgram::set(Uniform uniform, float value) const {
+void ShaderProgram::set(const Uniform& uniform, float value) const {
     glProgramUniform1f(id_, location(uniform), value);
 }
 
@@ -235,6 +244,7 @@ Mesh::Mesh(const MeshData& data) : vertexCount_(data.vertices.size()) {
     setFloatAttribute(0, 3, sizeof(Vertex), offsetof(Vertex, position));
     setFloatAttribute(1, 3, sizeof(Vertex), offsetof(Vertex, normal));
     setFloatAttribute(2, 2, sizeof(Vertex), offsetof(Vertex, uv));
+    setFloatAttribute(3, 4, sizeof(Vertex), offsetof(Vertex, tangent));
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }

@@ -1,0 +1,12 @@
+# Preserve the bytes used by the fixture generator, license manifests and both runtime deployments.
+assets/models/**/*.gltf text eol=lf
+assets/models/**/*.md text eol=lf
+assets/models/**/*.txt text eol=lf
+assets/shaders/* text eol=lf
+assets/models/**/*.bin binary
+assets/models/**/*.glb binary
+assets/models/**/*.png binary
+assets/models/**/*.jpg binary
+third_party/cgltf/* text eol=lf
+third_party/stb/* text eol=lf
+third_party/mikktspace/* text eol=lf

@@ -1,0 +1,136 @@
+M2 hardware evidence
+Source 0334cdb90a236f3acae9d1d6d17e55191c4f8548
+Apple M5 Pro / macOS arm64 / real window back buffer before swap.
+
+DEBUG / executable SHA-256 95491938974ea34112399f9bbada6bf60d9cfd9cebaabc3d349d0e095a625f06
+bad-compile exit=1
+bad-link exit=1
+early-window-close exit=0
+  Renderer: Window closed before smoke verification completed
+  macOS system close smoke PASS
+geometry-recheck exit=0
+geometry exit=0
+ignore-handedness exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: negative handedness and half scale
+imported-glb exit=0
+  fitted-camera imported fixture pixels=6 PASS
+  interactive scene occupied depth samples=118/897
+  ownership partial asset upload: 1 program, 1 texture, 2 VAOs, 4 buffers released PASS
+  M2 material/scene assertions=50 ownership assertions=77
+m1-premature-normal exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: M1 nonuniform varying geometric normal
+premature-normal exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: nonuniform varying geometric normal
+swapped-gb exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: metallic B times factor
+triangle exit=0
+uv-flip exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: base-linear
+water-bottle exit=0
+  GL_RENDERER=Apple M5 Pro
+  GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+  GLSL=4.10
+  window=1200x700 framebuffer=2400x1400
+  depthBits=32 framebufferSRGB=disabled
+  interactive scene occupied depth samples=117/897
+  ownership partial asset upload: 1 program, 1 texture, 2 VAOs, 4 buffers released PASS
+  M2 material/scene assertions=44 ownership assertions=77
+wrong-depth exit=1
+wrong-normal exit=1
+
+Depth, material samples and intentional wrong format controls
+overlap pixel=(1368,756) rgb=(217,51,26) expected=(217,51,26) +/- 3 PASS
+far only pixel=(1848,741) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+near attachment pixel=(1368,756) depth=0.740741 expected=0.740741 +/- 0.0002 PASS
+far attachment pixel=(1848,741) depth=0.952381 expected=0.952381 +/- 0.0002 PASS
+overlap pixel=(1368,756) rgb=(217,51,26) expected=(217,51,26) +/- 3 PASS
+far only pixel=(1848,741) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+near attachment pixel=(1368,756) depth=0.740741 expected=0.740741 +/- 0.0002 PASS
+far attachment pixel=(1848,741) depth=0.952381 expected=0.952381 +/- 0.0002 PASS
+linear near pixel=(1368,756) rgb=(36,36,36) expected=(36,36,36) +/- 3 PASS
+linear far pixel=(1848,741) rgb=(109,109,109) expected=(109,109,109) +/- 3 PASS
+negative depth-off (expect FAIL) pixel=(1368,756) rgb=(26,89,217) expected=(217,51,26) +/- 3 FAIL
+negative depth-off last submitted pixel=(1368,756) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+world normal pixel=(1200,700) rgb=(113,117,254) expected=(113,117,254) +/- 3 PASS
+negative model normal (expect FAIL) pixel=(1200,700) rgb=(68,87,233) expected=(113,117,254) +/- 3 FAIL
+negative direct-model result pixel=(1200,700) rgb=(68,87,233) expected=(68,87,233) +/- 3 PASS
+interpolated world normal pixel=(1200,700) rgb=(128,128,255) expected=(128,128,255) +/- 3 PASS
+base-linear ndc=(-0.7,0.25) rgb=(55,7,34) expected=(55,7,34) +/-3
+base upper left ndc=(-0.7,0.25) rgb=(128,44,102) expected=(128,44,102) +/-3
+base upper right ndc=(-0.3,0.25) rgb=(224,20,48) expected=(224,20,48) +/-3
+base lower left ndc=(-0.7,-0.25) rgb=(32,116,30) expected=(32,116,30) +/-3
+base lower right ndc=(-0.3,-0.25) rgb=(64,68,120) expected=(64,68,120) +/-3
+second primitive base factor ndc=(0.3,0.25) rgb=(137,188,225) expected=(137,188,225) +/-3
+transformed miniature instance ndc=(0.1,0.8) rgb=(137,188,225) expected=(137,188,225) +/-3
+translated top edge ndc=(-0.7,0.475) rgb=(128,44,102) expected=(128,44,102) +/-3
+between primitives ndc=(0,0) rgb=(9,12,19) expected=(9,12,19) +/-3
+outside silhouette ndc=(0.98,0.95) rgb=(9,12,19) expected=(9,12,19) +/-3
+base alpha linear times factor ndc=(-0.7,0.25) rgb=(64,64,64) expected=(64,64,64) +/-3
+metallic B times factor ndc=(-0.7,0.25) rgb=(96,96,96) expected=(96,96,96) +/-3
+missing metallic texture ndc=(0.3,0.25) rgb=(255,255,255) expected=(255,255,255) +/-3
+roughness G times factor ndc=(-0.7,0.25) rgb=(16,16,16) expected=(16,16,16) +/-3
+missing roughness texture ndc=(0.3,0.25) rgb=(255,255,255) expected=(255,255,255) +/-3
+occlusion R strength one half ndc=(-0.7,0.25) rgb=(191,191,191) expected=(192,192,192) +/-3
+missing AO ndc=(0.3,0.25) rgb=(255,255,255) expected=(255,255,255) +/-3
+emissive sRGB preview ndc=(-0.7,0.25) rgb=(92,64,102) expected=(92,64,102) +/-3
+missing emissive ndc=(0.3,0.25) rgb=(0,0,0) expected=(0,0,0) +/-3
+source UV ndc=(-0.7,0.25) rgb=(64,64,0) expected=(64,64,0) +/-3
+geometric +Z ndc=(-0.7,0.25) rgb=(128,128,255) expected=(128,128,255) +/-3
+negative handedness and half scale ndc=(-0.7,0.25) rgb=(128,83,247) expected=(128,83,247) +/-3
+flat map ndc=(-0.3,0.25) rgb=(128,127,255) expected=(128,128,255) +/-3
+positive handedness and unit scale ndc=(0.3,0.25) rgb=(128,204,230) expected=(128,204,230) +/-3
+normal map disabled ndc=(-0.7,0.25) rgb=(128,128,255) expected=(128,128,255) +/-3
+linear texture 128 ndc=(-0.7,0.25) rgb=(128,128,128) expected=(128,128,128) +/-3
+wrong storage color as linear ndc=(-0.7,0.25) rgb=(128,32,48) expected=(128,32,48) +/-3
+wrong storage data as sRGB ndc=(-0.7,0.25) rgb=(55,55,55) expected=(55,55,55) +/-3
+nonuniform varying geometric normal ndc=(0,0) rgb=(163,128,250) expected=(163,128,250) +/-3
+orthogonal TBN mapped normal ndc=(0,0) rgb=(220,51,172) expected=(220,51,172) +/-3
+degenerate UV face with normal map ndc=(0,0) rgb=(163,128,250) expected=(163,128,250) +/-3
+missing normal map ndc=(0,0) rgb=(163,128,250) expected=(163,128,250) +/-3
+M1 nonuniform varying geometric normal ndc=(0,0) rgb=(163,128,250) expected=(163,128,250) +/-3
+
+RELEASE / executable SHA-256 f920295dc899463b8b885de99c6a71a702b984f8494458dda1709e3574c1cc15
+bad-compile exit=1
+bad-link exit=1
+early-window-close exit=0
+  Renderer: Window closed before smoke verification completed
+  macOS system close smoke PASS
+geometry-recheck exit=0
+geometry exit=0
+ignore-handedness exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: negative handedness and half scale
+imported-glb exit=0
+  fitted-camera imported fixture pixels=6 PASS
+  interactive scene occupied depth samples=118/897
+  ownership partial asset upload: 1 program, 1 texture, 2 VAOs, 4 buffers released PASS
+  M2 material/scene assertions=50 ownership assertions=77
+m1-premature-normal exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: M1 nonuniform varying geometric normal
+premature-normal exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: nonuniform varying geometric normal
+swapped-gb exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: metallic B times factor
+triangle exit=0
+uv-flip exit=1
+  interactive scene occupied depth samples=118/897
+  Error: Asset smoke failed: base-linear
+water-bottle exit=0
+  GL_RENDERER=Apple M5 Pro
+  GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+  GLSL=4.10
+  window=1200x700 framebuffer=2400x1400
+  depthBits=32 framebufferSRGB=disabled
+  interactive scene occupied depth samples=117/897
+  ownership partial asset upload: 1 program, 1 texture, 2 VAOs, 4 buffers released PASS
+  M2 material/scene assertions=44 ownership assertions=77
+wrong-depth exit=1
+wrong-normal exit=1

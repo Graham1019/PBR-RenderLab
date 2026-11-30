@@ -39,3 +39,26 @@ diff -ru third_party/glad/src build/glad-repro/output/src
 | `src/gl.c` | `12d75167acdeb32277dce4a7e46311e140d3c1ad90bc7facda92bfe0fa9b107a` |
 
 生成的 `gl.h` 和 `gl.c` 保留上游 SPDX 标识 `(WTFPL OR CC0-1.0) AND Apache-2.0`。平台头文件保留原始 Khronos 声明。仓库内附[上游许可说明](../third_party/glad/LICENSE)、[CC0 1.0 正文](../third_party/glad/CC0-1.0.txt)和 [Apache 2.0 正文](../third_party/glad/Apache-2.0.txt)。生成代码的许可选择见 [GLAD 上游说明](https://github.com/Dav1dde/glad/blob/73db193f853e2ee079bf3ca8a64aa2eaf6459043/README.md#license)。
+
+## M2 导入依赖
+
+以下归档均按完整提交从 GitHub codeload 获取。构建直接使用仓库副本。cgltf 有一份可重放的小补丁，其他上游源码逐字节保留。两个项目自有的 C 翻译单元分别定义一次单头库的 implementation 宏。MikkTSpace 直接编译其 C 源文件。三个组件均由独立的静态目标编译。
+
+| 组件与上游提交 | 归档 SHA-256 | 纳入的文件及许可 |
+| --- | --- | --- |
+| [cgltf v1.15](https://github.com/jkuhlmann/cgltf/tree/360db1a95480fe102ae9c69b27c5d101167ff5ba)，标签剥离至 `360db1a95480fe102ae9c69b27c5d101167ff5ba` | `445d135cf793232ae6a585ca1404e4ff28d4f4dbca070689034fe780370ac84a` | [cgltf.h 和 MIT 许可](../third_party/cgltf) |
+| [stb_image v2.34](https://github.com/nothings/stb/tree/6b5799bae8a1fe3792691ef4b72ae26434c3e799)，版本号见头文件，固定提交 `6b5799bae8a1fe3792691ef4b72ae26434c3e799` | `87e9ecd2d2e0cb8fa35bf5a93ea6ca3999595ea4f0a4738ed1aac0a34cbd4da9` | [stb_image.h 和许可](../third_party/stb)，上游可选 MIT 或公有领域声明，本项目采用 MIT |
+| [MikkTSpace](https://github.com/mmikk/MikkTSpace/tree/3e895b49d05ea07e4c2133156cfa94369e19e409)，固定提交 `3e895b49d05ea07e4c2133156cfa94369e19e409` | `aeba65ddee85a679133d510d71d00b108f603752f90b15b9ecf7777033f6e351` | [mikktspace.c 和 mikktspace.h](../third_party/mikktspace)，两文件保留 Morten S. Mikkelsen 的 zlib 许可声明 |
+
+可在上游仓库的 codeload 地址 `https://codeload.github.com/<owner>/<repo>/tar.gz/<commit>` 获取归档，先验证上表 SHA-256，再核对下表的原始文件摘要。cgltf 在源码目录运行 `patch -p1 < /path/to/material-validation.patch`，应用后 cgltf.h 的 SHA-256 为 `0b7a25ef4d3c0cdd3e4a55e736333056148ed50bea5e311f62c1114af05714dd`。补丁在解析时拒绝缺 index 的 textureInfo、非法 alphaMode、显式零过滤器，避免丢失字段存在性后误用缺省值。[项目补丁](../third_party/cgltf/material-validation.patch)
+
+```text
+e378a21c084bf1f288bb799de827bb26906efb024255f1ecf1705ea13f11c6ec  cgltf/cgltf.h
+f619925f80ef862497aaf8e8155ef218fa6a2190055129523ca3df9119a9ba95  cgltf/LICENSE
+dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020  stb/stb_image.h
+eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7  stb/LICENSE
+de87e74107df766ce68108801262bd8d53899414236b59810509a8fc2a51e288  mikktspace/mikktspace.c
+17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0  mikktspace/mikktspace.h
+```
+
+项目封装将 stb_image 限于内存 PNG/JPEG 解码，设置尺寸与临时分配上限。cgltf 使用带预算的解析分配器，并检查整数语法与可表示范围。[stb_image 配置](../third_party/stb/implementation.c) · [cgltf 配置](../third_party/cgltf/implementation.c)

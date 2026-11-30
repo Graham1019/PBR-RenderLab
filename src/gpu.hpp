@@ -4,9 +4,11 @@
 #include <glm/mat3x3.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 
 namespace renderlab {
 
@@ -58,21 +60,24 @@ public:
 
     class Uniform {
         friend class ShaderProgram;
-        Uniform(GLuint owner, GLint location) : owner_(owner), location_(location) {}
-        GLuint owner_;
+        Uniform(const std::shared_ptr<const char>& owner, GLint location) : owner_(owner), location_(location) {}
+        std::weak_ptr<const char> owner_;
         GLint location_;
     };
     Uniform required(const char* name) const;
     Uniform optional(const char* name) const;
-    void set(Uniform uniform, const glm::mat4& value) const;
-    void set(Uniform uniform, const glm::mat3& value) const;
-    void set(Uniform uniform, const glm::vec3& value) const;
-    void set(Uniform uniform, int value) const;
-    void set(Uniform uniform, float value) const;
+    void set(const Uniform& uniform, const glm::mat4& value) const;
+    void set(const Uniform& uniform, const glm::mat3& value) const;
+    void set(const Uniform& uniform, const glm::vec4& value) const;
+    void set(const Uniform& uniform, const glm::vec3& value) const;
+    void set(const Uniform& uniform, int value) const;
+    void set(const Uniform& uniform, float value) const;
 
 private:
     ShaderProgram();
-    GLint location(Uniform uniform) const;
+    GLint location(const Uniform& uniform) const;
+    // The GL driver may recycle a numeric program name after deletion.
+    std::shared_ptr<const char> identity_;
     GLuint id_{};
 };
 

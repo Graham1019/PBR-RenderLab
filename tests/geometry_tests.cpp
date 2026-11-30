@@ -204,6 +204,18 @@ void testCamera() {
     expectInvalid([&] { camera.orbit(1, std::numeric_limits<float>::quiet_NaN()); }, "NaN orbit accepted");
     expectInvalid([&] { camera.zoom(std::numeric_limits<float>::infinity()); }, "Infinite scroll accepted");
     check(close(camera.position(), initialEye), "Invalid input changed camera state");
+
+    camera.frameBounds({700, 80, -50}, {900, 120, 50}, 0.45f);
+    check(close(camera.target(), {800, 100, 0}), "Frame a translated asset");
+    const auto fittedEye = camera.position();
+    for (float x : {700.f, 900.f}) for (float y : {80.f, 120.f}) for (float z : {-50.f, 50.f}) {
+        const auto q = ndc(camera.projection(450, 1000) * camera.view(), {x, y, z});
+        check(std::abs(q.x) < 1 && std::abs(q.y) < 1 && std::abs(q.z) < 1, "Asset bounds outside portrait view");
+    }
+    camera.zoom(3);
+    camera.orbit(15, 30);
+    camera.reset();
+    check(close(camera.position(), fittedEye), "Asset reset must restore model framing");
 }
 
 } // namespace

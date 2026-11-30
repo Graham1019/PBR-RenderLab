@@ -15,7 +15,7 @@ out float eyeDepth;
 void main() {
     vec4 worldPosition = uModel * vec4(position, 1.0);
     vec4 viewPosition = uView * worldPosition;
-    worldNormal = normalize(uNormalMatrix * normal);
+    worldNormal = uNormalMatrix * normal;
     eyeDepth = -viewPosition.z;
     gl_Position = uProjection * viewPosition;
 }

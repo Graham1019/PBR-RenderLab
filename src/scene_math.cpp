@@ -62,11 +62,29 @@ void OrbitCamera::zoom(float scroll) {
     if (!std::isfinite(scroll)) throw std::invalid_argument("Scroll must be finite");
     // Bound the exponent before evaluating it, including for very large wheel deltas.
     const float delta = std::clamp(-0.14f * scroll, -4.0f, 4.0f);
-    distance_ = std::clamp(distance_ * std::exp(delta), 1.5f, 30.0f);
+    distance_ = std::clamp(distance_ * std::exp(delta), minDistance_, maxDistance_);
 }
 
 void OrbitCamera::reset() {
-    *this = OrbitCamera{};
+    yaw_ = 20.0f;
+    pitch_ = 19.0f;
+    distance_ = homeDistance_;
+}
+
+void OrbitCamera::frameBounds(glm::vec3 low, glm::vec3 high, float aspect) {
+    const glm::dvec3 size = glm::dvec3(high) - glm::dvec3(low);
+    const double radius = glm::length(size) * 0.5;
+    if (!(radius > 0 && std::isfinite(radius) && aspect > 0 && std::isfinite(aspect)))
+        throw std::runtime_error("Cannot frame empty or non-finite asset bounds");
+    const double halfAngle = std::atan(std::tan(glm::radians(24.0)) * std::min(1.0f, aspect));
+    target_ = glm::vec3(glm::dvec3(low) + 0.5 * size);
+    homeDistance_ = static_cast<float>(1.07 * radius / std::sin(halfAngle));
+    maxDistance_ = homeDistance_ * 8;
+    minDistance_ = static_cast<float>(radius * 0.1);
+    near_ = static_cast<float>(radius * 0.01);
+    far_ = maxDistance_ + static_cast<float>(2 * radius);
+    if (!(near_ > 0 && std::isfinite(far_))) throw std::runtime_error("Asset exceeds camera range");
+    reset();
 }
 
 } // namespace renderlab
