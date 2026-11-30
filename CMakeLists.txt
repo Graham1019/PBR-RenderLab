@@ -45,7 +45,7 @@ add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
     src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
     src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp
     src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp
-    src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp)
+    src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp src/shadow.cpp src/shadow_fit.cpp src/shadow_smoke.cpp)
 renderlab_target_defaults(renderlab_renderer)
 target_compile_definitions(renderlab_renderer PRIVATE
     GLFW_INCLUDE_NONE
@@ -100,6 +100,10 @@ if(BUILD_TESTING)
     target_link_libraries(renderlab_panorama_tests PRIVATE renderlab_import)
     add_test(NAME ibl.panorama COMMAND renderlab_panorama_tests
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/environments/studio_small_09_1k.hdr")
+    add_executable(renderlab_shadow_tests tests/shadow_tests.cpp src/shadow_fit.cpp)
+    renderlab_target_defaults(renderlab_shadow_tests)
+    target_link_libraries(renderlab_shadow_tests PRIVATE renderlab_glad renderlab_geometry)
+    add_test(NAME shadow.fit COMMAND renderlab_shadow_tests)
     add_executable(renderlab_ibl_tests tests/ibl_tests.cpp)
     renderlab_target_defaults(renderlab_ibl_tests)
     target_link_libraries(renderlab_ibl_tests PRIVATE renderlab_geometry)

@@ -12,6 +12,8 @@
 #include "pbr_smoke.hpp"
 #include "path_text.hpp"
 #include "triangle.hpp"
+#include "shadow.hpp"
+#include "shadow_smoke.hpp"
 
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -145,7 +147,7 @@ public:
 
     void controls(const Device& device, Dimensions size, bool vsync, std::optional<double> intervalMs,
                   DemoScene* scene, AssetScene* asset, PbrScene* gallery, const HdrTarget& target,
-                  float& ev, bool& clampMode, IblSettings& ibl) const {
+                  float& ev, bool& clampMode, IblSettings& ibl, ShadowSettings& shadow) const {
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_Once);
         ImGui::SetNextWindowSizeConstraints(ImVec2(260, 0),
             ImVec2(405, static_cast<float>(std::max(100, size.height - 24))));
@@ -157,6 +159,7 @@ public:
                 const bool lighting = usesLightingPass(gallery ? gallery->view() : asset->view());
                 if (lighting) {
                     if (ibl.environment) iblControls(ibl);
+                    if (shadow.map) shadowControls(shadow);
                     ImGui::SliderFloat("Exposure (EV)", &ev, -4, 4, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                     ImGui::Checkbox("Clamp instead of Reinhard", &clampMode);
                     if (target.color())
@@ -319,6 +322,16 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     std::optional<Environment> environment;
     std::optional<EnvironmentBackground> background;
     IblSettings ibl;
+    std::optional<ShadowMap> shadowMap;
+    ShadowSettings shadow;
+    if (options.shadow) {
+        shadowMap.emplace(assets / "shaders");
+        shadow.map = &*shadowMap;
+        shadow.enabled = options.shadowFilter != ShadowFilter::Off;
+        shadow.pcf = options.shadowFilter == ShadowFilter::Pcf;
+        shadow.resolution = options.shadowSize;
+        shadow.preview = options.shadowPreview;
+    }
     if (options.ibl) {
         const auto start = Clock::now();
         environment.emplace(assets / "shaders", loadPanorama(assets / "environments/studio_small_09_1k.hdr"));
@@ -333,7 +346,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     const float aspect = initial.fbWidth > 0 && initial.fbHeight > 0
         ? static_cast<float>(initial.fbWidth) / initial.fbHeight : 1.0f;
     if (options.scene == Scene::Assets) asset.emplace(assets, options.model, options.view, aspect, options.normalMap);
-    else if (options.scene == Scene::Pbr) gallery.emplace(assets, options.view, aspect);
+    else if (options.scene == Scene::Pbr) gallery.emplace(assets, options.view, aspect, options.shadow);
     else if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
     else geometry.emplace(assets / "shaders");
     if (gallery || asset) presenter.emplace(assets / "shaders");
@@ -375,12 +388,20 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             if (asset) handleCamera(window, asset->camera, dragging);
             if (gallery) handleCamera(window, gallery->camera, dragging);
             panel.controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr,
-                           asset ? &*asset : nullptr, gallery ? &*gallery : nullptr, hdr, ev, clampMode, ibl);
+                           asset ? &*asset : nullptr, gallery ? &*gallery : nullptr, hdr, ev, clampMode, ibl, shadow);
         }
         const MaterialView mode = gallery ? gallery->view() : asset ? asset->view() : MaterialView::BaseColor;
         const bool lighting = usesLightingPass(mode);
         if (lighting) {
             const auto& lights = gallery ? gallery->lights : asset->lights;
+            if (shadowMap && (shadow.enabled || shadow.preview)) {
+                shadowMap->resize(shadow.resolution);
+                const auto low = gallery ? gallery->boundsLow() : asset->boundsLow();
+                const auto high = gallery ? gallery->boundsHigh() : asset->boundsHigh();
+                shadowMap->begin(fitShadow(low, high, lights.directional.direction));
+                if (gallery) gallery->drawDepth(*shadowMap);
+                else asset->drawDepth(*shadowMap);
+            }
             const auto format = ibl.environment || lights.needsFloat32() ? GL_RGBA32F : GL_RGBA16F;
             if (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight || hdr.format() != GLenum(format)) {
                 hdr.resize(size.fbWidth, size.fbHeight, format);
@@ -395,14 +416,16 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             }
         } else beginSceneFrame(size);
         if (geometry) geometry->draw(size.fbWidth, size.fbHeight);
-        else if (asset) asset->draw(size.fbWidth, size.fbHeight, ibl);
-        else if (gallery) gallery->draw(size.fbWidth, size.fbHeight, ibl);
+        else if (asset) asset->draw(size.fbWidth, size.fbHeight, ibl, shadow);
+        else if (gallery) gallery->draw(size.fbWidth, size.fbHeight, ibl, shadow);
         else triangle->draw();
         if (lighting) presenter->draw(hdr, size.fbWidth, size.fbHeight, ev, clampMode);
+        if (lighting && shadow.preview) shadowMap->preview(size.fbWidth, size.fbHeight);
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
-            if (lighting) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
-            if (environment) verifyIbl(assets, *environment);
+            if (lighting && !shadowMap) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
+            if (shadowMap) verifyShadow(assets);
+            else if (environment) verifyIbl(assets, *environment);
             else if (gallery) {
                 if (mode == MaterialView::Metallic || mode == MaterialView::Roughness)
                     verifyGalleryData(*gallery, mode, size.fbWidth, size.fbHeight);

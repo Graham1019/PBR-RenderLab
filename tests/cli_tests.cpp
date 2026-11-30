@@ -36,6 +36,16 @@ void testOptions() {
           "IBL opens the lit gallery");
     expectInvalid({"--scene", "triangle", "--ibl"}, "IBL on the triangle");
     expectInvalid({"--view", "ibl-specular"}, "environment view without environment");
+    const Arguments shadow = {"--scene", "pbr", "--shadow", "--view", "shadow-depth"};
+    check(renderlab::parseOptions(shadow).shadowPreview, "Shadow depth preview selects a lit material scene");
+    expectInvalid({"--view", "shadow-depth"}, "shadow preview without a depth pass");
+    expectInvalid({"--scene", "geometry", "--shadow"}, "shadow pass on M1 geometry");
+    expectInvalid({"--shadow-size", "256"}, "shadow size without shadow scene");
+    expectInvalid({"--shadow", "--shadow-size", "300"}, "unsupported shadow map size");
+    expectInvalid({"--shadow", "--shadow-filter", "vsm"}, "unsupported shadow filter");
+    const Arguments hardShadow = {"--shadow", "--shadow-filter", "hard", "--shadow-size", "512"};
+    const auto hard = renderlab::parseOptions(hardShadow);
+    check(hard.shadowFilter == renderlab::ShadowFilter::Hard && hard.shadowSize == 512, "hard shadow preset");
     const Arguments pbr = {"--scene", "pbr", "--view", "specular", "--ev", "-1.5"};
     const auto gallery = renderlab::parseOptions(pbr);
     check(gallery.scene == renderlab::Scene::Pbr && gallery.ev == -1.5f && gallery.view == "specular",

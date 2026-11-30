@@ -64,12 +64,30 @@ Options parseOptions(std::span<const fs::path> args) {
     bool hasFrames = false;
     bool hasScene = false;
     bool hasExposure = false;
+    bool hasShadowSize = false, hasShadowFilter = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto flag = utf8Text(args[i]);
         if (flag == "--help") {
             options.help = true;
         } else if (flag == "--smoke") {
             options.smoke = true;
+        } else if (flag == "--shadow-size") {
+            if (hasShadowSize || ++i == args.size()) throw std::invalid_argument("Expected one --shadow-size N");
+            options.shadowSize = parseFrames(args[i]);
+            if (options.shadowSize != 256 && options.shadowSize != 512 &&
+                options.shadowSize != 1024 && options.shadowSize != 2048)
+                throw std::invalid_argument("--shadow-size requires 256, 512, 1024 or 2048");
+            hasShadowSize = true;
+        } else if (flag == "--shadow-filter") {
+            if (hasShadowFilter || ++i == args.size()) throw std::invalid_argument("Expected one --shadow-filter MODE");
+            const auto mode = utf8Text(args[i]);
+            if (mode == "off") options.shadowFilter = ShadowFilter::Off;
+            else if (mode == "hard") options.shadowFilter = ShadowFilter::Hard;
+            else if (mode == "pcf") options.shadowFilter = ShadowFilter::Pcf;
+            else throw std::invalid_argument("--shadow-filter expects off, hard or pcf");
+            hasShadowFilter = true;
+        } else if (flag == "--shadow") {
+            options.shadow = true;
         } else if (flag == "--ibl") {
             options.ibl = true;
         } else if (flag == "--no-normal-map") {
@@ -103,7 +121,7 @@ Options parseOptions(std::span<const fs::path> args) {
             const auto view = utf8Text(args[i]);
             if (view != "base" && view != "metallic" && view != "roughness" && view != "ao" &&
                 view != "emissive" && view != "normal" && view != "mapped" && view != "uv" &&
-                view != "ibl-diffuse" && view != "ibl-specular" && view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
+                view != "shadow-depth" && view != "ibl-diffuse" && view != "ibl-specular" && view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
                 throw std::invalid_argument("Unknown asset view: " + view);
             }
             options.view = view;
@@ -118,13 +136,20 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
+    if ((hasShadowSize || hasShadowFilter) && !options.shadow)
+        throw std::invalid_argument("Shadow settings require --shadow");
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
-    if (!hasScene && options.ibl && !options.model && !options.view) options.scene = Scene::Pbr;
-    if (options.ibl && options.scene != Scene::Pbr && options.scene != Scene::Assets)
-        throw std::invalid_argument("--ibl requires a material scene");
+    if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
+    if ((options.ibl || options.shadow) && options.scene != Scene::Pbr && options.scene != Scene::Assets)
+        throw std::invalid_argument("--ibl and --shadow require a material scene");
     if ((options.view == "ibl-diffuse" || options.view == "ibl-specular") && !options.ibl)
         throw std::invalid_argument("IBL component views require --ibl");
-    if (options.ibl && !options.view) options.view = "lit";
+    if (options.view == "shadow-depth") {
+        if (!options.shadow) throw std::invalid_argument("Shadow depth preview requires --shadow");
+        options.shadowPreview = true;
+        options.view = "lit";
+    }
+    if ((options.ibl || options.shadow) && !options.view) options.view = "lit";
     if (!options.normalMap && options.scene != Scene::Assets)
         throw std::invalid_argument("--no-normal-map requires the assets scene");
     if (options.model && options.scene != Scene::Assets)

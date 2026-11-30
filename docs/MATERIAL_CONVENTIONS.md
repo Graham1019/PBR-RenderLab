@@ -25,7 +25,7 @@ Metallic、Roughness、AO 和 UV0 直接输出数据值。UV0 用 R/G 显示 UV 
 
 ## M3 光照使用的分量
 
-Lit、Direct Diffuse、Direct Specular 都使用上述底色、m、r、世界位置和贴图法线。原始 r 出现在 Roughness 视图，参与 BRDF 的 rEff 有 0.1 下限。Lit 的 HDR 值由直接漫反射、直接镜面和表面 Emissive 相加得到。AO 单独保留为材质输入，供诊断及 M4 计划中的间接光照使用。关闭所有灯时，Lit 仅显示经曝光和色调映射的 Emissive。Emissive 材质预览始终显示自发光输入本身。展厅、导入模型和测试夹具使用同一套材质着色器。[BRDF 公式和取值范围](PBR_MODEL.md) · [HDR 与显示](HDR_PIPELINE.md)
+Lit、Direct Diffuse、Direct Specular 都使用上述底色、m、r、世界位置和贴图法线。原始 r 出现在 Roughness 视图，参与 BRDF 的 rEff 有 0.1 下限。直接光预设的 HDR 值由直接漫反射、直接镜面和表面 Emissive 相加得到；启用环境时再加漫反射/镜面 IBL。AO 单独保留为材质输入，供诊断及漫反射 IBL 使用。关闭直接光和环境光时，Lit 仅显示经曝光和色调映射的 Emissive。Emissive 材质预览始终显示自发光输入本身。展厅、导入模型和测试夹具使用同一套材质着色器。[BRDF 公式和取值范围](PBR_MODEL.md) · [HDR 与显示](HDR_PIPELINE.md)
 
 ## 切线与非均匀缩放
 

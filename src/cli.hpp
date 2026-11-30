@@ -7,6 +7,7 @@
 
 namespace renderlab {
 
+enum class ShadowFilter { Off, Hard, Pcf };
 enum class Scene { Geometry, Triangle, Assets, Pbr };
 
 struct Options {
@@ -14,6 +15,10 @@ struct Options {
     bool help = false;
     bool smoke = false;
     bool ibl = false;
+    bool shadow = false;
+    bool shadowPreview = false;
+    ShadowFilter shadowFilter = ShadowFilter::Pcf;
+    int shadowSize = 1024;
     bool normalMap = true;
     int frames = 3;
     float ev = 0;

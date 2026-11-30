@@ -1,6 +1,6 @@
 # PBR-RenderLab
 
-C++20 / OpenGL 4.1 Core 直接光照实验。用同一套 Cook–Torrance 材质着色器观察 25 个参数已知的球体和真实 glTF 模型。线性光照写入浮点附件，再经过曝光、Reinhard 和分段 sRGB 转换显示。
+C++20 / OpenGL 4.1 Core 材质与光照实验。用同一套 Cook–Torrance 材质着色器观察 25 个参数已知的球体和真实 glTF 模型。线性光照写入浮点附件，再经过曝光、Reinhard 和分段 sRGB 转换显示。
 
 ![固定相机下的材质球阵列，粗糙度向右增加，金属度向上增加](docs/validation/M3-panel.jpg)
 
@@ -12,11 +12,13 @@ cmake --build --preset mac-debug --parallel
 app=./build/mac-debug/bin/Debug/pbr_renderlab
 "$app" --scene pbr
 "$app" --scene assets --view lit
+"$app" --scene pbr --ibl --shadow
+"$app" --scene assets --ibl
 ```
 
 展厅从左向右增加粗糙度，从下向上增加金属度，每步 0.25。原始粗糙度为 0 的第一列以 0.1 求值。切换 **View** 比较 Direct Diffuse、Direct Specular 或 F0，勾选 **Single test sphere** 可编辑一个球。展开 **Direct lights** 可调整一盏方向光和四个点光源。曝光只影响光照视图。在面板外右拖环绕、滚轮缩放，R 恢复当前场景预设。
 
-WaterBottle 使用微软发布的 CC0 模型及其原始材质贴图。可在 **Enable normal map** 观察贴图对光照的影响。此阶段仅有直接光照，纯金属区域在直接高光之外可能很暗。[资产归属](docs/ASSET_LICENSES.md)
+WaterBottle 使用微软发布的 CC0 模型及其原始材质贴图。可在 **Enable normal map** 观察贴图对光照的影响。仅直接光预设下，纯金属区域在高光之外可能很暗。加上 `--ibl` 可观察真实摄影环境在金属表面的反射。[资产归属](docs/ASSET_LICENSES.md)
 
 | 阅读或操作 | 入口 |
 | --- | --- |
@@ -24,6 +26,7 @@ WaterBottle 使用微软发布的 CC0 模型及其原始材质贴图。可在 **
 | 微表面模型、范围、灯光单位和数据诊断 | [PBR 模型](docs/PBR_MODEL.md) · [材质约定](docs/MATERIAL_CONVENTIONS.md) |
 | 两次绘制、资源所有权和像素域 | [HDR 管线](docs/HDR_PIPELINE.md) · [架构](docs/ARCHITECTURE.md) |
 | double 对照、实机浮点读回、故障注入、十二项验收 | [M3 验证](docs/validation/M3.md) |
+| 静态 HDR 环境、阴影图、数值与画面 | [IBL](docs/IBL.md) · [实机 IBL](docs/validation/M4.md) · [方向光阴影](docs/SHADOWS.md) |
 | glTF 子集、依赖、历史与后续计划 | [资产格式](docs/ASSET_FORMAT.md) · [依赖](docs/DEPENDENCIES.md) · [路线图](docs/ROADMAP.md) |
 
 无参数启动保留 M1 几何场景。`--scene triangle` 打开 M0 三角形，`--scene assets` 默认为 M2 Base Color。使用 `--model assets/models/diagnostic/diagnostic.glb --view uv` 可查看确定性夹具。程序从可执行文件相邻的 assets 目录读取内置资源。

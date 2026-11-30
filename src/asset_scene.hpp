@@ -13,7 +13,10 @@ struct AssetScene {
     AssetScene(const std::filesystem::path& assets, const std::optional<std::filesystem::path>& model,
                const std::optional<std::string>& initialView, float aspect, bool normalMap = true);
     void controls(float aspect);
-    void draw(int width, int height, const IblSettings& ibl = {}) const;
+    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {}) const;
+    void drawDepth(const ShadowMap& shadow) const { model_->gpu.drawDepth(shadow); }
+    glm::vec3 boundsLow() const { return model_->low; }
+    glm::vec3 boundsHigh() const { return model_->high; }
     int verifyDisplayedFixture(int width, int height) const;
 
     OrbitCamera camera;

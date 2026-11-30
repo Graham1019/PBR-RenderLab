@@ -138,7 +138,9 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
       emissiveFactor_(program_.required("uEmissiveFactor")), eye_(program_.required("uEye")),
       direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")),
       environmentWeights_(program_.required("uEnvironmentWeights")),
-      worldToEnvironment_(program_.required("uWorldToEnvironment")) {
+      worldToEnvironment_(program_.required("uWorldToEnvironment")),
+      lightVP_(program_.required("uLightVP")), shadowMode_(program_.required("uShadowMode")),
+      shadowBias_(program_.required("uShadowBias")) {
     constexpr std::array uniforms{
         "uBaseColor", "uMetallicRoughness", "uNormalMap", "uOcclusion", "uEmissive"
     };
@@ -150,6 +152,7 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
     program_.set(program_.required("uIrradiance"), 5);
     program_.set(program_.required("uPrefilter"), 6);
     program_.set(program_.required("uBrdfLut"), 7);
+    program_.set(program_.required("uShadowDepth"), 9);
 
     points_.reserve(Lighting::pointCount);
     for (std::size_t i = 0; i < Lighting::pointCount; ++i) {
@@ -160,7 +163,8 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
 }
 
 void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
-                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl) const {
+                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye,
+                            const IblSettings& ibl, const ShadowSettings& shadow) const {
     program_.use();
     program_.set(viewProjection_, projection * view);
     program_.set(mode_, static_cast<int>(mode));
@@ -186,6 +190,17 @@ void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, 
     program_.set(environmentWeights_, weights);
     program_.set(eye_, eye);
     const auto& sun = lights.directional;
+    const bool sampleShadow = shadow.enabled && shadow.map && sun.enabled && ibl.direct;
+    program_.set(shadowMode_, sampleShadow ? (shadow.pcf ? 2 : 1) : 0);
+    if (sampleShadow) {
+        if (!(shadow.bias >= 0.f && shadow.bias <= 1.f) || !shadow.map->depth())
+            throw std::invalid_argument("Shadow sampling requires a depth texture and a normalized bias in [0,1]");
+        program_.set(lightVP_, shadow.map->matrix());
+        program_.set(shadowBias_, shadow.bias);
+        glActiveTexture(GL_TEXTURE9);
+        glBindTexture(GL_TEXTURE_2D, shadow.map->depth());
+        glActiveTexture(GL_TEXTURE0);
+    }
     program_.set(direction_, sun.direction);
     program_.set(directionalRGB_, sun.color * (sun.enabled && ibl.direct ? sun.intensity : 0.f));
     for (std::size_t i = 0; i < points_.size(); ++i) {
@@ -251,8 +266,9 @@ AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asse
 }
 
 void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
-                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl) const {
-    program_.begin(view, projection, mode, normalMapEnabled, lights, eye, ibl);
+                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye,
+                    const IblSettings& ibl, const ShadowSettings& shadow) const {
+    program_.begin(view, projection, mode, normalMapEnabled, lights, eye, ibl, shadow);
     for (const auto& instance : instances_) {
         program_.transform(instance.model, instance.normal);
         for (const auto& primitive : meshes_[instance.mesh]) {
@@ -271,6 +287,12 @@ void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
     }
     glActiveTexture(GL_TEXTURE0);
     glUseProgram(0);
+}
+
+void AssetGpu::drawDepth(const ShadowMap& shadow) const {
+    for (const auto& instance : instances_)
+        for (const auto& primitive : meshes_[instance.mesh])
+            shadow.draw(primitive.geometry, instance.model);
 }
 
 } // namespace renderlab

@@ -28,6 +28,10 @@ uniform samplerCube uPrefilter;
 uniform sampler2D uBrdfLut;
 uniform mat3 uWorldToEnvironment;
 uniform vec3 uEnvironmentWeights; // diffuse multiplier, specular multiplier, last prefilter mip
+uniform sampler2D uShadowDepth;
+uniform mat4 uLightVP;
+uniform int uShadowMode; // 0 disabled, 1 nearest depth comparison, 2 average nine comparisons
+uniform float uShadowBias; // normalized light-frustum depth
 
 const float PI = 3.141592653589793;
 
@@ -57,6 +61,28 @@ vec3 mappedNormal(vec3 n, vec3 t, vec3 b) {
     local = unitDirection(local, 0.0);
     if (all(equal(local, vec3(0)))) return n;
     return normalize(mat3(t, b, n) * local);
+}
+
+float compareDepth(vec3 p, ivec2 texel, ivec2 size) {
+    if (any(lessThan(texel, ivec2(0))) || any(greaterThanEqual(texel, size))) return 1.0;
+    float storedDepth = texelFetch(uShadowDepth, texel, 0).r;
+    return p.z - uShadowBias <= storedDepth ? 1.0 : 0.0;
+}
+
+float directionalVisibility() {
+    if (uShadowMode == 0) return 1.0;
+    vec4 clip = uLightVP * vec4(worldPosition, 1.0);
+    if (clip.w <= 0.0) return 1.0;
+    vec3 p = (clip.xyz / clip.w) * 0.5 + 0.5;
+    if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
+    ivec2 size = textureSize(uShadowDepth, 0);
+    ivec2 center = min(ivec2(p.xy * vec2(size)), size - 1);
+    if (uShadowMode == 1) return compareDepth(p, center, size);
+    float visible = 0.0;
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+            visible += compareDepth(p, center + ivec2(x, y), size);
+    return visible / 9.0;
 }
 
 void addLight(vec3 n, vec3 v, vec3 l, vec3 incident, vec3 c, float metallic, float roughness,
@@ -127,7 +153,7 @@ void main() {
         vec3 f0 = mix(vec3(0.04), base.rgb, mr.x);
         float r = clamp(mr.y, 0.1, 1.0);
         if (any(greaterThan(uDirectionalRGB, vec3(0))))
-            addLight(normal, eye, unitDirection(-uDirection, 1e-8), uDirectionalRGB,
+            addLight(normal, eye, unitDirection(-uDirection, 1e-8), uDirectionalRGB * directionalVisibility(),
                      base.rgb, mr.x, r, f0, diffuse, specular);
         for (int i = 0; i < 4; ++i) {
             if (!any(greaterThan(uPointRGB[i], vec3(0)))) continue;
