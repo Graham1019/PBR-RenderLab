@@ -1,4 +1,6 @@
 #include "renderer.hpp"
+#include "asset_scene.hpp"
+#include "asset_smoke.hpp"
 #include "demo_scene.hpp"
 #include "geometry_smoke.hpp"
 #include "path_text.hpp"
@@ -131,10 +133,11 @@ public:
     }
 
     void controls(const Device& device, Dimensions size, bool vsync, std::optional<double> intervalMs,
-                  DemoScene* scene) const {
+                  DemoScene* scene, AssetScene* asset) const {
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_Once);
-        if (ImGui::Begin("PBR-RenderLab  /  M1", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("Scene: %s", scene ? "Geometry" : "Triangle (M0)");
+        if (ImGui::Begin("PBR-RenderLab  /  M2", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("Scene: %s", asset ? "Assets" : scene ? "Geometry" : "Triangle (M0)");
+            if (asset) asset->controls(static_cast<float>(size.fbWidth) / size.fbHeight);
             if (scene) {
                 ImGui::Separator();
                 if (ImGui::RadioButton("Unlit", scene->mode == DebugView::Unlit)) scene->mode = DebugView::Unlit;
@@ -259,7 +262,12 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 bool vsync, const Options& options, bool& dragging) {
     std::optional<Triangle> triangle;
     std::optional<DemoScene> geometry;
-    if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
+    std::optional<AssetScene> asset;
+    const auto initial = dimensions(window);
+    if (options.scene == Scene::Assets)
+        asset.emplace(assets, options.model, options.view,
+                      initial.fbWidth > 0 && initial.fbHeight > 0 ? static_cast<float>(initial.fbWidth) / initial.fbHeight : 1.0f);
+    else if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
     else geometry.emplace(assets / "shaders");
     DiagnosticPanel panel(window);
     checkGl("Graphics initialization");
@@ -295,13 +303,19 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (!sampleThisFrame) {
             panel.begin();
             if (geometry) handleCamera(window, geometry->camera, dragging);
-            panel.controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr);
+            if (asset) handleCamera(window, asset->camera, dragging);
+            panel.controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr, asset ? &*asset : nullptr);
         }
         beginSceneFrame(size);
         if (geometry) geometry->draw(size.fbWidth, size.fbHeight);
+        else if (asset) asset->draw(size.fbWidth, size.fbHeight);
         else triangle->draw();
         if (sampleThisFrame) {
             if (geometry) verifyGeometryPixels(geometry->program, size.fbWidth, size.fbHeight);
+            else if (asset) {
+                const int displayed = asset->verifyDisplayedFixture(size.fbWidth, size.fbHeight);
+                verifyAssetPixels(assets, size.fbWidth, size.fbHeight, displayed);
+            }
             else verifyPixels(size);
         } else {
             panel.render();
@@ -329,7 +343,7 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
 #endif
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
     using Window = std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)>;
-    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab M1", nullptr, nullptr), glfwDestroyWindow);
+    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab M2", nullptr, nullptr), glfwDestroyWindow);
     if (!window) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
     glfwMakeContextCurrent(window.get());
     if (glfwGetCurrentContext() != window.get()) throw std::runtime_error("Cannot make OpenGL context current");
@@ -364,7 +378,7 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
               << "\nwindow=" << size.width << 'x' << size.height
               << " framebuffer=" << size.fbWidth << 'x' << size.fbHeight
               << "\ndepthBits=" << device.depthBits << " framebufferSRGB=disabled"
-              << "\nscene=" << (options.scene == Scene::Geometry ? "geometry" : "triangle")
+              << "\nscene=" << (options.scene == Scene::Assets ? "assets" : options.scene == Scene::Geometry ? "geometry" : "triangle")
               << "\nassets=" << utf8Text(assets) << std::endl;
     glfwSetKeyCallback(window.get(), [](GLFWwindow* w, int key, int, int action, int) {
         if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {

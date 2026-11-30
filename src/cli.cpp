@@ -74,7 +74,8 @@ Options parseOptions(std::span<const fs::path> args) {
             const auto scene = utf8Text(args[++i]);
             if (scene == "geometry") options.scene = Scene::Geometry;
             else if (scene == "triangle") options.scene = Scene::Triangle;
-            else throw std::invalid_argument("--scene expects geometry or triangle");
+            else if (scene == "assets") options.scene = Scene::Assets;
+            else throw std::invalid_argument("--scene expects assets, geometry or triangle");
             hasScene = true;
         } else if (flag == "--frames") {
             if (hasFrames || i + 1 == args.size()) {
@@ -82,15 +83,29 @@ Options parseOptions(std::span<const fs::path> args) {
             }
             options.frames = parseFrames(args[++i]);
             hasFrames = true;
-        } else if (flag == "--assets") {
-            if (options.assets || i + 1 == args.size() || args[i + 1].empty() ||
-                utf8Text(args[i + 1]).starts_with("--")) {
-                throw std::invalid_argument("Expected one --assets DIRECTORY argument");
+        } else if (flag == "--view") {
+            if (options.view || ++i == args.size()) throw std::invalid_argument("Expected one --view MODE");
+            const auto view = utf8Text(args[i]);
+            if (view != "base" && view != "metallic" && view != "roughness" && view != "ao" &&
+                view != "emissive" && view != "normal" && view != "mapped" && view != "uv") {
+                throw std::invalid_argument("Unknown asset view: " + view);
             }
-            options.assets = args[++i];
+            options.view = view;
+        } else if (flag == "--assets" || flag == "--model") {
+            auto& path = flag == "--assets" ? options.assets : options.model;
+            if (path || i + 1 == args.size() || args[i + 1].empty() ||
+                utf8Text(args[i + 1]).starts_with("--")) {
+                throw std::invalid_argument("Expected one path following " + flag);
+            }
+            path = args[++i];
         } else {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
+    }
+    if (options.model || options.view) {
+        if (hasScene && options.scene != Scene::Assets)
+            throw std::invalid_argument("--model and --view require the assets scene");
+        options.scene = Scene::Assets;
     }
     if (hasFrames && !options.smoke) {
         throw std::invalid_argument("--frames requires --smoke");

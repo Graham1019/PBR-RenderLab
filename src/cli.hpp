@@ -3,10 +3,11 @@
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <string>
 
 namespace renderlab {
 
-enum class Scene { Geometry, Triangle };
+enum class Scene { Geometry, Triangle, Assets };
 
 struct Options {
     Scene scene = Scene::Geometry;
@@ -14,6 +15,8 @@ struct Options {
     bool smoke = false;
     int frames = 3;
     std::optional<std::filesystem::path> assets;
+    std::optional<std::filesystem::path> model;
+    std::optional<std::string> view;
 };
 
 Options parseOptions(std::span<const std::filesystem::path> args);

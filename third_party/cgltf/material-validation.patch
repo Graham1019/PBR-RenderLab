@@ -1,0 +1,15 @@
+--- a/cgltf.h
++++ b/cgltf.h
+@@ -3880 +3880,2 @@
+-	return i;
++	/* M2: An explicitly supplied textureInfo must name a texture. */
++	return out_texture_view->texture ? i : CGLTF_ERROR_JSON;
+@@ -4513,0 +4515 @@
++			if (!out_sampler->mag_filter) return CGLTF_ERROR_JSON;
+@@ -4520,0 +4523 @@
++			if (!out_sampler->min_filter) return CGLTF_ERROR_JSON;
+@@ -4760,0 +4764,4 @@
++			}
++			else
++			{
++				return CGLTF_ERROR_JSON;
