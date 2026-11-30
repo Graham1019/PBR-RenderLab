@@ -6,7 +6,10 @@
 
 namespace renderlab {
 
+enum class Scene { Geometry, Triangle };
+
 struct Options {
+    Scene scene = Scene::Geometry;
     bool help = false;
     bool smoke = false;
     int frames = 3;

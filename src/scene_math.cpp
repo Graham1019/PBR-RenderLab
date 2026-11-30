@@ -1,0 +1,72 @@
+#include "scene_math.hpp"
+
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/matrix.hpp>
+#include <glm/trigonometric.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace renderlab {
+
+glm::mat4 Transform::model() const {
+    for (int axis = 0; axis < 3; ++axis) {
+        if (!std::isfinite(translation[axis]) || !std::isfinite(rotationDegrees[axis]) ||
+            !(scale[axis] >= 1.0e-4f && scale[axis] <= 1.0e4f)) {
+            throw std::invalid_argument("Transform requires finite TR and each scale in [0.0001, 10000]");
+        }
+    }
+    glm::mat4 m = glm::translate(glm::mat4(1.0f), translation);
+    auto angle = [&](int axis) { return glm::radians(std::remainder(rotationDegrees[axis], 360.0f)); };
+    m = glm::rotate(m, angle(2), {0, 0, 1});
+    m = glm::rotate(m, angle(1), {0, 1, 0});
+    m = glm::rotate(m, angle(0), {1, 0, 0});
+    return glm::scale(m, scale);
+}
+
+glm::mat3 Transform::normalMatrix() const {
+    return glm::transpose(glm::inverse(glm::mat3(model())));
+}
+
+glm::vec3 OrbitCamera::position() const {
+    const float yaw = glm::radians(yaw_);
+    const float pitch = glm::radians(pitch_);
+    const glm::vec3 offset{std::cos(pitch) * std::sin(yaw), std::sin(pitch),
+                           std::cos(pitch) * std::cos(yaw)};
+    return target() + distance_ * offset;
+}
+
+glm::mat4 OrbitCamera::view() const {
+    return glm::lookAtRH(position(), target(), {0, 1, 0});
+}
+
+glm::mat4 OrbitCamera::projection(int width, int height) const {
+    if (width <= 0 || height <= 0) {
+        throw std::invalid_argument("Projection requires positive framebuffer dimensions");
+    }
+    const float aspect = static_cast<float>(width) / static_cast<float>(height);
+    return glm::perspectiveRH_NO(glm::radians(fovDegrees()), aspect, nearPlane(), farPlane());
+}
+
+void OrbitCamera::orbit(float yawDeltaDegrees, float pitchDeltaDegrees) {
+    if (!std::isfinite(yawDeltaDegrees) || !std::isfinite(pitchDeltaDegrees)) {
+        throw std::invalid_argument("Orbit deltas must be finite");
+    }
+    yaw_ = std::remainder(yaw_ + std::remainder(yawDeltaDegrees, 360.0f), 360.0f);
+    pitch_ = std::clamp(pitch_ + pitchDeltaDegrees, -85.0f, 85.0f);
+}
+
+void OrbitCamera::zoom(float scroll) {
+    if (!std::isfinite(scroll)) throw std::invalid_argument("Scroll must be finite");
+    // Bound the exponent before evaluating it, including for very large wheel deltas.
+    const float delta = std::clamp(-0.14f * scroll, -4.0f, 4.0f);
+    distance_ = std::clamp(distance_ * std::exp(delta), 1.5f, 30.0f);
+}
+
+void OrbitCamera::reset() {
+    *this = OrbitCamera{};
+}
+
+} // namespace renderlab

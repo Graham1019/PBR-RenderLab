@@ -1,4 +1,6 @@
 #include "renderer.hpp"
+#include "demo_scene.hpp"
+#include "geometry_smoke.hpp"
 #include "path_text.hpp"
 #include "triangle.hpp"
 
@@ -70,7 +72,17 @@ const char* glString(GLenum key) {
     return reinterpret_cast<const char*>(value);
 }
 
+int windowDepthBits() {
+    GLint bits{};
+    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_DEPTH,
+                                          GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &bits);
+    checkGl("Default framebuffer depth attachment");
+    if (bits <= 0) throw std::runtime_error("Window has no depth buffer");
+    return bits;
+}
+
 struct Device {
+    int depthBits = windowDepthBits();
     const char* vendor = glString(GL_VENDOR);
     const char* renderer = glString(GL_RENDERER);
     const char* version = glString(GL_VERSION);
@@ -90,8 +102,9 @@ Dimensions dimensions(GLFWwindow* window) {
 }
 
 class DiagnosticPanel {
-public:
     DiagnosticPanel() = default;
+
+public:
     DiagnosticPanel(const DiagnosticPanel&) = delete;
     DiagnosticPanel& operator=(const DiagnosticPanel&) = delete;
     ~DiagnosticPanel() {
@@ -100,7 +113,7 @@ public:
         if (context_) ImGui::DestroyContext(context_);
     }
 
-    void initialize(GLFWwindow* window) {
+    explicit DiagnosticPanel(GLFWwindow* window) : DiagnosticPanel() {
         IMGUI_CHECKVERSION();
         context_ = ImGui::CreateContext();
         ImGui::GetIO().IniFilename = nullptr;
@@ -111,12 +124,44 @@ public:
         if (!openGLReady_) throw std::runtime_error("ImGui OpenGL backend initialization failed");
     }
 
-    void draw(const Device& device, Dimensions size, bool vsync, std::optional<double> intervalMs) const {
+    void begin() const {
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+    }
+
+    void controls(const Device& device, Dimensions size, bool vsync, std::optional<double> intervalMs,
+                  DemoScene* scene) const {
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_Once);
-        if (ImGui::Begin("M0 | Diagnostics", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::Begin("PBR-RenderLab  /  M1", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("Scene: %s", scene ? "Geometry" : "Triangle (M0)");
+            if (scene) {
+                ImGui::Separator();
+                if (ImGui::RadioButton("Unlit", scene->mode == DebugView::Unlit)) scene->mode = DebugView::Unlit;
+                ImGui::SameLine();
+                if (ImGui::RadioButton("World Normal", scene->mode == DebugView::WorldNormal)) scene->mode = DebugView::WorldNormal;
+                ImGui::SameLine();
+                if (ImGui::RadioButton("Linear Depth", scene->mode == DebugView::LinearDepth)) scene->mode = DebugView::LinearDepth;
+                if (scene->mode == DebugView::LinearDepth) ImGui::TextUnformatted("Eye depth: black 1 m / white 15 m");
+                if (ImGui::Button("Reset camera (R)")) scene->camera.reset();
+                const auto pos = scene->camera.position();
+                const auto target = scene->camera.target();
+                ImGui::Text("Eye:    %.2f  %.2f  %.2f", pos.x, pos.y, pos.z);
+                ImGui::Text("Target: %.2f  %.2f  %.2f", target.x, target.y, target.z);
+                ImGui::Text("FOV %.0f deg   Clip %.1f / %.0f m", scene->camera.fovDegrees(),
+                            scene->camera.nearPlane(), scene->camera.farPlane());
+                const auto scale = scene->ellipsoidPose.scale;
+                ImGui::Text("Ellipsoid scale: %.2f  %.2f  %.2f", scale.x, scale.y, scale.z);
+                ImGui::Separator();
+                const auto meshInfo = [](const char* name, const Mesh& mesh) {
+                    ImGui::Text("%-10s %5d vertices  %5d tris", name,
+                                static_cast<int>(mesh.vertexCount()), static_cast<int>(mesh.triangleCount()));
+                };
+                meshInfo("Ground", scene->ground);
+                meshInfo("Cube", scene->cube);
+                meshInfo("Sphere x2", scene->sphere);
+            }
+            ImGui::Separator();
             ImGui::Text("Vendor: %s", device.vendor);
             ImGui::Text("Renderer: %s", device.renderer);
             ImGui::Text("OpenGL: %s", device.version);
@@ -124,11 +169,15 @@ public:
             ImGui::Separator();
             ImGui::Text("Window: %d x %d", size.width, size.height);
             ImGui::Text("Framebuffer: %d x %d px", size.fbWidth, size.fbHeight);
+            ImGui::Text("Depth buffer: %d bits", device.depthBits);
             ImGui::Text("VSync: %s", vsync ? "on (interval 1 requested)" : "request failed");
             if (intervalMs) ImGui::Text("Wall-clock frame interval: %.2f ms", *intervalMs);
             else ImGui::TextUnformatted("Wall-clock frame interval: measuring...");
         }
         ImGui::End();
+    }
+
+    void render() const {
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
@@ -147,33 +196,72 @@ void verifyPixels(Dimensions size) {
         std::array<GLubyte, 4> pixel{};
         glReadPixels(static_cast<int>(size.fbWidth * x), static_cast<int>(size.fbHeight * y),
                      1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
-        std::cout << "smoke " << label << " rgb=(" << +pixel[0] << ',' << +pixel[1] << ',' << +pixel[2] << ")\n";
+        std::cout << "smoke " << label << " rgb=(" << +pixel[0] << ',' << +pixel[1] << ',' << +pixel[2] << ") ";
         return pixel;
     };
     const auto background = read("background", 0.96, 0.95);
+    std::cout << "expected=(9,12,19) tolerance=6 ";
     for (std::size_t i = 0; i < clearColor.size(); ++i) {
         if (std::abs(background[i] - clearColor[i] * 255.0f) > 6.0f) {
+            std::cout << "FAIL\n";
             throw std::runtime_error("Smoke background pixel differs from the clear color");
         }
     }
+    std::cout << "PASS\n";
     auto checkVertexColor = [&](const char* label, double x, double y, std::size_t channel) {
         const auto pixel = read(label, x, y);
+        std::cout << "expected dominant >=140 and >= each other channel + 50 ";
         if (pixel[channel] < 140 || pixel[channel] < pixel[(channel + 1) % 3] + 50 ||
             pixel[channel] < pixel[(channel + 2) % 3] + 50) {
+            std::cout << "FAIL\n";
             throw std::runtime_error(std::string("Smoke triangle pixel failed: ") + label);
         }
+        std::cout << "PASS\n";
     };
     checkVertexColor("red",   0.32, 0.265, 0);
     checkVertexColor("green", 0.79, 0.270, 1);
     checkVertexColor("blue",  0.60, 0.710, 2);
 }
 
+void handleCamera(GLFWwindow* window, OrbitCamera& camera, bool& dragging) {
+    const auto& io = ImGui::GetIO();
+    if (!glfwGetWindowAttrib(window, GLFW_FOCUSED)) {
+        dragging = false;
+        return;
+    }
+    if (!io.WantCaptureKeyboard && ImGui::IsKeyPressed(ImGuiKey_R, false)) camera.reset();
+    if (io.WantCaptureMouse || !ImGui::IsMouseDown(ImGuiMouseButton_Right)) dragging = false;
+    if (io.WantCaptureMouse) return;
+    if (io.MouseWheel != 0.0f) camera.zoom(io.MouseWheel);
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+        dragging = true;
+    } else if (dragging) {
+        camera.orbit(-0.3f * io.MouseDelta.x, 0.3f * io.MouseDelta.y);
+    }
+}
+
+void beginSceneFrame(Dimensions size) {
+    glViewport(0, 0, size.fbWidth, size.fbHeight);
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthRange(0.0, 1.0);
+    glDepthMask(GL_TRUE);
+    glFrontFace(GL_CCW);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    glClearDepth(1.0);
+    glClearColor(clearColor[0], clearColor[1], clearColor[2], 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+
 void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const Device& device,
-                bool vsync, bool smoke, int frames) {
-    Triangle triangle;
-    triangle.initialize(assets / "shaders");
-    DiagnosticPanel panel;
-    panel.initialize(window);
+                bool vsync, const Options& options, bool& dragging) {
+    std::optional<Triangle> triangle;
+    std::optional<DemoScene> geometry;
+    if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
+    else geometry.emplace(assets / "shaders");
+    DiagnosticPanel panel(window);
     checkGl("Graphics initialization");
     Dimensions lastSize = dimensions(window);
     std::optional<Clock::time_point> previousFrame;
@@ -190,7 +278,9 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             lastSize = size;
         }
         if (size.fbWidth <= 0 || size.fbHeight <= 0 || glfwGetWindowAttrib(window, GLFW_ICONIFIED)) {
-            if (smoke && now - lastDrawableTime > std::chrono::seconds(10)) {
+            previousFrame.reset();
+            dragging = false;
+            if (options.smoke && now - lastDrawableTime > std::chrono::seconds(10)) {
                 throw std::runtime_error("Smoke timed out waiting for a drawable framebuffer");
             }
             glfwWaitEventsTimeout(0.15);
@@ -201,26 +291,35 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (previousFrame) intervalMs = std::chrono::duration<double, std::milli>(now - *previousFrame).count();
         previousFrame = now;
 
-        glViewport(0, 0, size.fbWidth, size.fbHeight);
-        glClearColor(clearColor[0], clearColor[1], clearColor[2], 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        triangle.draw();
-        const bool sampleThisFrame = smoke && smokeFrames == frames - 1;
-        if (sampleThisFrame) verifyPixels(size);
-        else panel.draw(device, size, vsync, intervalMs);
+        const bool sampleThisFrame = options.smoke && smokeFrames == options.frames - 1;
+        if (!sampleThisFrame) {
+            panel.begin();
+            if (geometry) handleCamera(window, geometry->camera, dragging);
+            panel.controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr);
+        }
+        beginSceneFrame(size);
+        if (geometry) geometry->draw(size.fbWidth, size.fbHeight);
+        else triangle->draw();
+        if (sampleThisFrame) {
+            if (geometry) verifyGeometryPixels(geometry->program, size.fbWidth, size.fbHeight);
+            else verifyPixels(size);
+        } else {
+            panel.render();
+        }
         checkGl("Rendering frame");
         glfwSwapBuffers(window);
-        if (smoke && ++smokeFrames == frames) {
+        if (options.smoke && ++smokeFrames == options.frames) {
             std::cout << "smoke passed: " << smokeFrames << " drawn frames\n";
             return;
         }
     }
-    if (smoke) throw std::runtime_error("Window closed before smoke verification completed");
+    if (options.smoke) throw std::runtime_error("Window closed before smoke verification completed");
 }
 
 } // namespace
 
-int runRenderer(const std::filesystem::path& assets, bool smoke, int frames) {
+int runRenderer(const std::filesystem::path& assets, const Options& options) {
+    bool dragging = false;
     GlfwSession session;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
@@ -228,8 +327,9 @@ int runRenderer(const std::filesystem::path& assets, bool smoke, int frames) {
 #ifdef __APPLE__
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 #endif
+    glfwWindowHint(GLFW_DEPTH_BITS, 24);
     using Window = std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)>;
-    Window window(glfwCreateWindow(960, 640, "PBR-RenderLab M0", nullptr, nullptr), glfwDestroyWindow);
+    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab M1", nullptr, nullptr), glfwDestroyWindow);
     if (!window) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
     glfwMakeContextCurrent(window.get());
     if (glfwGetCurrentContext() != window.get()) throw std::runtime_error("Cannot make OpenGL context current");
@@ -263,6 +363,8 @@ int runRenderer(const std::filesystem::path& assets, bool smoke, int frames) {
               << "\nGLSL=" << device.glsl << "\nVSync=" << (vsync ? "interval 1 requested" : "request failed")
               << "\nwindow=" << size.width << 'x' << size.height
               << " framebuffer=" << size.fbWidth << 'x' << size.fbHeight
+              << "\ndepthBits=" << device.depthBits << " framebufferSRGB=disabled"
+              << "\nscene=" << (options.scene == Scene::Geometry ? "geometry" : "triangle")
               << "\nassets=" << utf8Text(assets) << std::endl;
     glfwSetKeyCallback(window.get(), [](GLFWwindow* w, int key, int, int action, int) {
         if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
@@ -274,7 +376,11 @@ int runRenderer(const std::filesystem::path& assets, bool smoke, int frames) {
     glfwSetWindowIconifyCallback(window.get(), [](GLFWwindow*, int iconified) {
         std::cout << "window=" << (iconified ? "iconified" : "restored") << std::endl;
     });
-    drawFrames(window.get(), assets, device, vsync, smoke, frames);
+    glfwSetWindowUserPointer(window.get(), &dragging);
+    glfwSetWindowFocusCallback(window.get(), [](GLFWwindow* w, int focused) {
+        if (!focused) *static_cast<bool*>(glfwGetWindowUserPointer(w)) = false;
+    });
+    drawFrames(window.get(), assets, device, vsync, options, dragging);
     checkGl("Graphics shutdown");
     return 0;
 }

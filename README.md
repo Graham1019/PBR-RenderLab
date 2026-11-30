@@ -1,10 +1,10 @@
 # PBR-RenderLab
 
-一个面向图形学、游戏引擎与渲染开发的 C++20 实验工程。当前的 M0 在真实 OpenGL 4.1 Core 窗口中绘制一个由顶点颜色插值得到的三角形。左上角的 Dear ImGui 面板用于核对驱动、窗口、像素尺寸和帧间隔。模型、材质与 PBR 光照安排在后续阶段。
+C++20 / OpenGL 4.1 Core 渲染实验。M1 的默认场景用索引绘制地面、立方体、球体和一个倾斜的椭球。三个调试视图共用同一套几何与相机，可以在固定视角下对照物体颜色、世界空间法线和线性眼空间深度。
 
 ## 在 macOS 上启动
 
-安装 CMake 3.25 或更高版本和 Xcode Command Line Tools。在仓库根目录执行以下命令。首次配置需要联网获取三个锁定版本的源码包。
+需要 CMake 3.25 或更高版本和 Xcode Command Line Tools。在仓库根目录执行，首次配置会下载三个固定版本的依赖。
 
 ```sh
 cmake --preset mac-debug
@@ -12,16 +12,21 @@ cmake --build --preset mac-debug --parallel
 ./build/mac-debug/bin/Debug/pbr_renderlab
 ```
 
-拖动窗口边缘调整大小，点击黄色按钮最小化，通过 Dock 恢复，按 Escape 或点击关闭按钮退出。在 Retina 显示器上可对照面板内的逻辑尺寸与 framebuffer 像素尺寸。
+在场景内按住鼠标右键拖动可环绕观察，滚轮缩放，R 或 **Reset camera** 恢复初始视角。左上角面板可切换视图。**Unlit** 显示物体的诊断颜色，**World Normal** 将世界法线的 XYZ 编码为 RGB，**Linear Depth** 将眼空间 1–15 m 映射为从黑到白的灰度。按 Escape 或点击系统关闭按钮退出。
 
-用 `--help` 查看参数。用 `--smoke --frames 5` 运行有限帧并校验像素。该命令需要图形会话。
+```sh
+./build/mac-debug/bin/Debug/pbr_renderlab --scene triangle
+./build/mac-debug/bin/Debug/pbr_renderlab --scene geometry --smoke --frames 5
+ctest --preset mac-debug
+```
 
-## 工程入口
+![Apple M5 Pro 上以世界法线显示 M1 固定场景](docs/validation/M1-normal.jpg)
 
-| 想做什么 | 从这里开始 |
+| 要查的内容 | 入口 |
 | --- | --- |
-| 在 macOS 或 Windows 构建、定位 Shader、排查启动失败 | [构建与运行](docs/BUILD.md) |
-| 顺着一帧读到 GPU 绘制与退出 | [M0 架构](docs/ARCHITECTURE.md) |
-| 核对依赖来源、精确版本和 GLAD 生成方式 | [依赖清单](docs/DEPENDENCIES.md) |
-| 查看已执行的验证和待人工验收项 | [M0 验证记录](docs/validation/M0.md) |
-| 查看 M0–M7 的目标和约定 | [阶段路线](docs/ROADMAP.md) |
+| macOS / Windows 预设、着色器部署、命令行参数、图形回归脚本 | [构建与运行](docs/BUILD.md) |
+| 一帧的调用顺序、GL 资源所有权、坐标与渲染约定 | [架构与源码](docs/ARCHITECTURE.md) |
+| 实机截图、采样值、失败用例与八项主设备验收 | [M1 验证记录](docs/validation/M1.md) |
+| M0 合并前记录与用户报告的六项验收 | [M0 验证记录](docs/validation/M0.md) |
+| 依赖锁定、许可和 GLAD 生成参数 | [依赖清单](docs/DEPENDENCIES.md) |
+| 后续模型导入与渲染阶段 | [路线图](docs/ROADMAP.md) |
