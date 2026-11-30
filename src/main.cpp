@@ -30,6 +30,9 @@ int main(int argc, char* argv[]) {
                          "  --ev VALUE          Initial lighting exposure in stops [-4,4], default 0\n"
                          "  --capture FILE.ppm  Write the final smoke frame before UI and test fixtures\n"
                          "  --frames N          Exit after N smoke frames (positive integer, default 3)\n"
+                         "  --benchmark PRESET  Fixed 800x600 direct, ibl, shadow-hard, shadow-pcf or shadow-high experiment\n"
+                         "  --warmup N --samples N --output FILE.json  Write both frame CSV and JSON summary\n"
+                         "  --memory-check      Exercise model switches, resource budgets and failure recovery\n"
                          "  --help              Print usage without opening a window\n";
             return 0;
         }

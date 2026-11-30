@@ -14,6 +14,9 @@
 #include "triangle.hpp"
 #include "shadow.hpp"
 #include "shadow_smoke.hpp"
+#include "benchmark.hpp"
+#include "memory_smoke.hpp"
+#include "source_version.hpp"
 
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -311,6 +314,26 @@ void captureDisplay(const std::filesystem::path& path, Dimensions size) {
     if (!out) throw std::runtime_error("Cannot save capture " + utf8Text(path));
 }
 
+constexpr int benchmarkWidth = 800, benchmarkHeight = 600;
+
+BenchmarkInfo experimentInfo(const Options& options, const PbrScene& gallery,
+                             const Device& device, Dimensions size, bool intervalAccepted) {
+    const auto eye = gallery.camera.position();
+    std::ostringstream parameters;
+    parameters << "25 UV spheres + fixed receiver; columns r=0,.25,.5,.75,1; rows m=0,.25,.5,.75,1; "
+               << "base=(.8,.32,.12); target=(0,0,0); eye=(" << eye.x << ',' << eye.y << ',' << eye.z
+               << "); fov=" << gallery.camera.fovDegrees() << "; EV=0 Reinhard; "
+               << "defaultLighting(origin,5.8): sun + first 2 points; environment="
+               << (options.ibl ? "Studio Small 09, strength 1, yaw 0, sky on" : "off")
+               << "; shadow=" << (options.shadowFilter == ShadowFilter::Off ? "off" :
+                                   options.shadowFilter == ShadowFilter::Hard ? "hard" : "3x3 PCF")
+               << "; shadow size=" << options.shadowSize << "; bias=.001; swap interval request accepted="
+               << (intervalAccepted ? "yes" : "no");
+    return {RENDERLAB_SOURCE_REVISION, RENDERLAB_BUILD_CONFIG, device.renderer, device.vendor,
+            device.version, *options.benchmark, size.fbWidth, size.fbHeight,
+            options.warmup, options.samples, false, parameters.str()};
+}
+
 void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const Device& device,
                 bool vsync, const Options& options, bool& dragging) {
     std::optional<Triangle> triangle;
@@ -350,7 +373,11 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     else if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
     else geometry.emplace(assets / "shaders");
     if (gallery || asset) presenter.emplace(assets / "shaders");
-    DiagnosticPanel panel(window);
+    std::optional<DiagnosticPanel> panel;
+    std::optional<Benchmark> benchmark;
+    if (!options.benchmark) panel.emplace(window);
+    int drawn = 0;
+    constexpr int maxDrainFrames = 16;
     checkGl("Graphics initialization");
     Dimensions lastSize = dimensions(window);
     std::optional<Clock::time_point> previousFrame;
@@ -366,6 +393,9 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                       << " framebuffer=" << size.fbWidth << 'x' << size.fbHeight << std::endl;
             lastSize = size;
         }
+        if (options.benchmark && (size.fbWidth != benchmarkWidth || size.fbHeight != benchmarkHeight ||
+                          glfwGetWindowAttrib(window, GLFW_ICONIFIED)))
+            throw std::runtime_error("Fixed benchmark requires a drawable 800 x 600 framebuffer");
         if (size.fbWidth <= 0 || size.fbHeight <= 0 || glfwGetWindowAttrib(window, GLFW_ICONIFIED)) {
             hdr.resize(0, 0);
             previousFrame.reset();
@@ -376,20 +406,27 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             glfwWaitEventsTimeout(0.15);
             continue;
         }
+        // Cocoa applies the backing-scale hint during the first event dispatch.
+        if (options.benchmark && !benchmark)
+            benchmark.emplace(experimentInfo(options, *gallery, device, size, vsync));
         lastDrawableTime = now;
         std::optional<double> intervalMs;
         if (previousFrame) intervalMs = std::chrono::duration<double, std::milli>(now - *previousFrame).count();
         previousFrame = now;
 
         const bool sampleThisFrame = options.smoke && smokeFrames == options.frames - 1;
-        if (!sampleThisFrame) {
-            panel.begin();
+        if (panel && !sampleThisFrame) {
+            panel->begin();
             if (geometry) handleCamera(window, geometry->camera, dragging);
             if (asset) handleCamera(window, asset->camera, dragging);
             if (gallery) handleCamera(window, gallery->camera, dragging);
-            panel.controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr,
+            panel->controls(device, size, vsync, intervalMs, geometry ? &*geometry : nullptr,
                            asset ? &*asset : nullptr, gallery ? &*gallery : nullptr, hdr, ev, clampMode, ibl, shadow);
         }
+        const int sample = drawn - options.warmup;
+        const bool measuring = benchmark && sample >= 0 && sample < options.samples;
+        if (measuring) benchmark->begin(sample, intervalMs);
+        else if (benchmark && sample >= options.samples) benchmark->poll();
         const MaterialView mode = gallery ? gallery->view() : asset ? asset->view() : MaterialView::BaseColor;
         const bool lighting = usesLightingPass(mode);
         if (lighting) {
@@ -421,6 +458,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         else triangle->draw();
         if (lighting) presenter->draw(hdr, size.fbWidth, size.fbHeight, ev, clampMode);
         if (lighting && shadow.preview) shadowMap->preview(size.fbWidth, size.fbHeight);
+        if (measuring) benchmark->end();
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
             if (lighting && !shadowMap) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
@@ -437,16 +475,27 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 verifyAssetPixels(assets, size.fbWidth, size.fbHeight, displayed);
             }
             else if (triangle) verifyPixels(size);
-        } else {
-            panel.render();
+        } else if (panel) {
+            panel->render();
         }
-        checkGl("Rendering frame");
+        if (!benchmark) checkGl("Rendering frame");
         glfwSwapBuffers(window);
+        if (benchmark) {
+            ++drawn;
+            const int drain = drawn - options.warmup - options.samples;
+            if (drain >= 0 && (!benchmark->hasPending() || drain >= maxDrainFrames)) {
+                auto json = *options.output, csv = *options.output;
+                benchmark->write(json.replace_extension(".json"));
+                benchmark->write(csv.replace_extension(".csv"));
+                return;
+            }
+        }
         if (options.smoke && ++smokeFrames == options.frames) {
             std::cout << "smoke passed: " << smokeFrames << " drawn frames\n";
             return;
         }
     }
+    if (benchmark) throw std::runtime_error("Window closed before benchmark completed");
     if (options.smoke) throw std::runtime_error("Window closed before smoke verification completed");
 }
 
@@ -462,8 +511,12 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 #endif
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
+    if (options.benchmark) {
+        glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GLFW_FALSE);
+        glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+    }
     using Window = std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)>;
-    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab Material Lab", nullptr, nullptr), glfwDestroyWindow);
+    Window window(glfwCreateWindow(options.benchmark ? benchmarkWidth : 1200, options.benchmark ? benchmarkHeight : 700, "PBR-RenderLab Material Lab", nullptr, nullptr), glfwDestroyWindow);
     if (!window) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
     glfwMakeContextCurrent(window.get());
     if (glfwGetCurrentContext() != window.get()) throw std::runtime_error("Cannot make OpenGL context current");
@@ -478,7 +531,7 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
     if (major < 4 || (major == 4 && minor < 1) || !(profile & GL_CONTEXT_CORE_PROFILE_BIT)) {
         throw std::runtime_error(std::string("OpenGL 4.1 Core required, received ") + glString(GL_VERSION));
     }
-    enableDiagnostics();
+    if (!options.benchmark) enableDiagnostics();
     const Device device;
 #if defined(__APPLE__)
     constexpr auto os = "macOS";
@@ -488,13 +541,13 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
     constexpr auto os = "Unix";
 #endif
     glfwGetError(nullptr);
-    glfwSwapInterval(1);
+    glfwSwapInterval(options.benchmark ? 0 : 1);
     const bool vsync = glfwGetError(nullptr) == GLFW_NO_ERROR;
     const auto size = dimensions(window.get());
     std::cout << "OS=" << os << " build=" << RENDERLAB_BUILD_CONFIG
               << "\nGL_VENDOR=" << device.vendor << "\nGL_RENDERER=" << device.renderer
               << "\nGL_VERSION=" << device.version << " (queried " << major << '.' << minor << " Core)"
-              << "\nGLSL=" << device.glsl << "\nVSync=" << (vsync ? "interval 1 requested" : "request failed")
+              << "\nGLSL=" << device.glsl << "\nVSync=" << (vsync ? (options.benchmark ? "interval 0 requested" : "interval 1 requested") : "request failed")
               << "\nwindow=" << size.width << 'x' << size.height
               << " framebuffer=" << size.fbWidth << 'x' << size.fbHeight
               << "\ndepthBits=" << device.depthBits << " framebufferSRGB=disabled"
@@ -514,7 +567,8 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
     glfwSetWindowFocusCallback(window.get(), [](GLFWwindow* w, int focused) {
         if (!focused) *static_cast<bool*>(glfwGetWindowUserPointer(w)) = false;
     });
-    drawFrames(window.get(), assets, device, vsync, options, dragging);
+    if (options.memoryCheck) verifyAssetMemorySwitch(assets);
+    else drawFrames(window.get(), assets, device, vsync, options, dragging);
     checkGl("Graphics shutdown");
     return 0;
 }

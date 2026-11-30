@@ -19,7 +19,7 @@ glm::mat3 IblSettings::worldToEnvironment() const {
 
 void iblControls(IblSettings& s) {
     if (!s.environment || !ImGui::CollapsingHeader("Environment lighting")) return;
-    ImGui::Checkbox("Direct lights", &s.direct);
+    ImGui::Checkbox("Direct lights##environment", &s.direct);
     ImGui::Checkbox("Diffuse IBL", &s.diffuse);
     ImGui::Checkbox("Specular IBL", &s.specular);
     ImGui::Checkbox("Environment background", &s.background);

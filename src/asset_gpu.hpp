@@ -1,6 +1,6 @@
 #pragma once
 
-#include "asset.hpp"
+#include "asset_memory.hpp"
 #include "gpu.hpp"
 #include "lighting.hpp"
 #include "ibl_lighting.hpp"
@@ -60,7 +60,9 @@ private:
 // Owns every uploaded resource. The CPU import may be released immediately afterwards.
 class AssetGpu {
 public:
-    AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset);
+    AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset,
+             std::uint64_t oldBytes = 0, std::uint64_t budget = modelSwitchBudget);
+    const AssetStorage& storage() const { return storage_; }
     void draw(const glm::mat4& view, const glm::mat4& projection,
               MaterialView mode, bool normalMapEnabled = true,
               const Lighting& lights = {}, glm::vec3 eye = {}, const IblSettings& ibl = {},
@@ -85,6 +87,8 @@ private:
         glm::mat3 normal;
         std::size_t mesh;
     };
+    AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset, const AssetUploadPlan& plan);
+    AssetStorage storage_;
     MaterialProgram program_;
     std::vector<Texture2D> textures_;
     std::vector<Material> materials_;

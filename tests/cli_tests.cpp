@@ -46,6 +46,18 @@ void testOptions() {
     const Arguments hardShadow = {"--shadow", "--shadow-filter", "hard", "--shadow-size", "512"};
     const auto hard = renderlab::parseOptions(hardShadow);
     check(hard.shadowFilter == renderlab::ShadowFilter::Hard && hard.shadowSize == 512, "hard shadow preset");
+    const Arguments perf = {"--benchmark","shadow-pcf","--samples","10","--output","sample.json"};
+    const auto experiment = renderlab::parseOptions(perf);
+    check(experiment.samples == 10 && experiment.warmup == 24 && experiment.shadowSize == 512 &&
+          experiment.shadow && experiment.ibl && experiment.shadowFilter == renderlab::ShadowFilter::Pcf,
+          "Fixed experiment resources");
+    expectInvalid({"--benchmark","direct","--smoke","--output","x.json"}, "readback during sampling");
+    expectInvalid({"--benchmark","direct"}, "missing result path");
+    expectInvalid({"--samples","10"}, "samples without a benchmark");
+    expectInvalid({"--benchmark","fast","--output","x.json"}, "unknown preset");
+    expectInvalid({"--benchmark","ibl","--output","x.json","--scene","pbr"}, "interactive overrides");
+    expectInvalid({"--benchmark","direct","--samples","100001","--output","x.csv"}, "run over frame budget");
+    expectInvalid({"--memory-check","--ibl"}, "memory fixture with a scene override");
     const Arguments pbr = {"--scene", "pbr", "--view", "specular", "--ev", "-1.5"};
     const auto gallery = renderlab::parseOptions(pbr);
     check(gallery.scene == renderlab::Scene::Pbr && gallery.ev == -1.5f && gallery.view == "specular",

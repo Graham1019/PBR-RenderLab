@@ -37,7 +37,7 @@ add_library(renderlab_asset_codecs STATIC
     third_party/mikktspace/mikktspace.c)
 target_include_directories(renderlab_asset_codecs SYSTEM PUBLIC
     third_party/cgltf third_party/stb third_party/mikktspace)
-add_library(renderlab_import STATIC src/panorama.cpp src/asset.cpp src/asset_image.cpp src/asset_tangents.cpp)
+add_library(renderlab_import STATIC src/panorama.cpp src/asset_memory.cpp src/asset.cpp src/asset_image.cpp src/asset_tangents.cpp)
 target_link_libraries(renderlab_import PUBLIC renderlab_geometry PRIVATE renderlab_asset_codecs)
 renderlab_target_defaults(renderlab_import)
 
@@ -45,7 +45,15 @@ add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
     src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
     src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp
     src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp
-    src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp src/shadow.cpp src/shadow_fit.cpp src/shadow_smoke.cpp)
+    src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp src/shadow.cpp src/shadow_fit.cpp src/shadow_smoke.cpp src/benchmark.cpp src/memory_smoke.cpp)
+add_custom_target(renderlab_version
+    COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/source_version.hpp"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SourceVersion.cmake"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/generated/source_version.hpp"
+    VERBATIM)
+add_dependencies(renderlab_renderer renderlab_version)
+target_include_directories(renderlab_renderer PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 renderlab_target_defaults(renderlab_renderer)
 target_compile_definitions(renderlab_renderer PRIVATE
     GLFW_INCLUDE_NONE
@@ -88,6 +96,16 @@ if(BUILD_TESTING)
         endforeach()
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_executable(renderlab_benchmark_tests tests/benchmark_tests.cpp src/benchmark.cpp)
+    renderlab_target_defaults(renderlab_benchmark_tests)
+    target_include_directories(renderlab_benchmark_tests PRIVATE src)
+    target_link_libraries(renderlab_benchmark_tests PRIVATE renderlab_glad)
+    add_test(NAME benchmark.report COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/benchmark_tests.py")
+    add_test(NAME benchmark.query COMMAND renderlab_benchmark_tests)
+    add_executable(renderlab_asset_memory_tests tests/asset_memory_tests.cpp)
+    renderlab_target_defaults(renderlab_asset_memory_tests)
+    target_link_libraries(renderlab_asset_memory_tests PRIVATE renderlab_import)
+    add_test(NAME asset.memory COMMAND renderlab_asset_memory_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets/models")
     add_executable(renderlab_asset_tests tests/asset_tests.cpp)
     renderlab_target_defaults(renderlab_asset_tests)
     target_link_libraries(renderlab_asset_tests PRIVATE renderlab_import)

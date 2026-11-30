@@ -7,10 +7,8 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <map>
 #include <sstream>
 #include <stdexcept>
-#include <tuple>
 #include <utility>
 
 namespace renderlab {
@@ -46,29 +44,6 @@ private:
     GLint binding_{}, buffer_{}, alignment_{}, rowLength_{}, skipRows_{}, skipPixels_{};
 };
 
-bool needsMipmaps(int minFilter) {
-    return minFilter == GL_NEAREST_MIPMAP_NEAREST || minFilter == GL_NEAREST_MIPMAP_LINEAR ||
-           minFilter == GL_LINEAR_MIPMAP_NEAREST || minFilter == GL_LINEAR_MIPMAP_LINEAR;
-}
-
-constexpr std::uint64_t maxSceneTextureBytes = 512ull * 1024 * 1024;
-
-// Includes each allocated mip level and each distinct color-space/sampler copy.
-std::uint64_t storageBytes(const ImageData& image, int minFilter) {
-    if (image.width < 1 || image.height < 1) throw std::runtime_error("Invalid texture dimensions: " + image.source);
-    int width = image.width, height = image.height;
-    std::uint64_t bytes{};
-    do {
-        const auto level = std::uint64_t(width) * std::uint64_t(height) * 4;
-        if (level > maxSceneTextureBytes) throw std::runtime_error("Texture exceeds scene GPU budget: " + image.source);
-        bytes += level;
-        if ((width == 1 && height == 1) || !needsMipmaps(minFilter)) break;
-        width = std::max(1, width / 2);
-        height = std::max(1, height / 2);
-    } while (true);
-    return bytes;
-}
-
 } // namespace
 
 Texture2D::Texture2D() {
@@ -99,7 +74,7 @@ Texture2D::Texture2D(const ImageData& image, ColorSpace space, const SamplerData
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampler.minFilter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, sampler.wrapS);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, sampler.wrapT);
-    if (needsMipmaps(sampler.minFilter)) glGenerateMipmap(GL_TEXTURE_2D);
+    if (usesMipmaps(sampler.minFilter)) glGenerateMipmap(GL_TEXTURE_2D);
     const auto error = glGetError();
     if (error != GL_NO_ERROR) {
         std::ostringstream message;
@@ -222,33 +197,22 @@ void MaterialProgram::factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emiss
     program_.set(emissiveFactor_, emissive);
 }
 
-AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset)
-    : program_(shaderDir) {
-    // Keys compare the decoded image identity and effective sampling parameters.
-    using Key = std::tuple<std::size_t, ColorSpace, int, int, int, int>;
-    std::map<Key, std::size_t> shared;
-    std::uint64_t allocatedBytes{};
-    for (const auto& source : asset.materials) {
+AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset,
+                   std::uint64_t oldBytes, std::uint64_t budget)
+    : AssetGpu(shaderDir, asset, planAssetUpload(asset, oldBytes, budget)) {}
+
+AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset, const AssetUploadPlan& plan)
+    : storage_(plan.storage), program_(shaderDir) {
+    textures_.reserve(plan.textures.size());
+    for (const auto& t : plan.textures)
+        textures_.emplace_back(asset.images.at(t.source.image), t.space, t.source.sampler);
+    for (std::size_t m = 0; m < asset.materials.size(); ++m) {
+        const auto& source = asset.materials[m];
         Material material{source.baseColorFactor,
                           {source.metallicFactor, source.roughnessFactor, source.normalScale, source.occlusionStrength},
-                          source.emissiveFactor};
-        for (std::size_t i = 0; i < slotCount; ++i) {
-            if (!source.textures[i]) continue;
-            const auto& binding = *source.textures[i];
-            const auto& sampler = binding.sampler;
-            const auto space = colorSpace(static_cast<TextureSlot>(i));
-            const Key key{binding.image, space, sampler.minFilter, sampler.magFilter, sampler.wrapS, sampler.wrapT};
-            const auto [entry, inserted] = shared.try_emplace(key, textures_.size());
-            if (inserted) {
-                const auto& image = asset.images.at(binding.image);
-                allocatedBytes += storageBytes(image, sampler.minFilter);
-                if (allocatedBytes > maxSceneTextureBytes)
-                    throw std::runtime_error("Scene exceeds the 512 MiB texture budget at " + image.source);
-                textures_.emplace_back(image, space, sampler);
-            }
-            material.textures[i] = entry->second;
-            material.present |= 1 << i;
-        }
+                          source.emissiveFactor, 0, plan.materialTextures[m]};
+        for (std::size_t i = 0; i < slotCount; ++i)
+            if (source.textures[i]) material.present |= 1 << i;
         materials_.push_back(material);
     }
     for (const auto& source : asset.meshes) {

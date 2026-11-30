@@ -20,6 +20,10 @@ struct Options {
     ShadowFilter shadowFilter = ShadowFilter::Pcf;
     int shadowSize = 1024;
     bool normalMap = true;
+    bool memoryCheck = false;
+    std::optional<std::string> benchmark;
+    int warmup = 24, samples = 96;
+    std::optional<std::filesystem::path> output;
     int frames = 3;
     float ev = 0;
     std::optional<std::filesystem::path> capture;
