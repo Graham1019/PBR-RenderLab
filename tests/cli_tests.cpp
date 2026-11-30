@@ -1,0 +1,77 @@
+#include "cli.hpp"
+
+#include <initializer_list>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace fs = std::filesystem;
+namespace {
+
+using Arguments = std::initializer_list<fs::path>;
+
+void check(bool passed, const char* message) {
+    if (!passed) {
+        throw std::runtime_error(message);
+    }
+}
+
+void expectInvalid(Arguments args, const char* description) {
+    try {
+        renderlab::parseOptions(args);
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    throw std::runtime_error(std::string("Expected rejection of ") + description);
+}
+
+void testOptions() {
+    expectInvalid({"--unknown"}, "unknown option");
+    expectInvalid({"--smoke", "--frames"}, "missing frame count");
+    expectInvalid({"--smoke", "--frames", "0"}, "zero frames");
+    expectInvalid({"--smoke", "--frames", "-1"}, "negative frames");
+    expectInvalid({"--smoke", "--frames", "3xyz"}, "partially parsed count");
+    expectInvalid({"--smoke", "--frames", "1000000000000000000000"}, "overflowing count");
+    expectInvalid({"--frames", "3"}, "count without smoke mode");
+    expectInvalid({"--assets", "--smoke"}, "missing directory before another option");
+    expectInvalid({"--assets", ""}, "empty directory");
+    expectInvalid({"--assets", "a", "--assets", "b"}, "conflicting asset roots");
+    const Arguments valid = {"--frames", "7", "--assets", "my assets", "--smoke"};
+    const auto parsed = renderlab::parseOptions(valid);
+    check(parsed.smoke && parsed.frames == 7 && parsed.assets == fs::path("my assets"),
+          "Combined options must preserve frame count and asset path");
+}
+
+void testAssetLocation(const fs::path& executable) {
+    const fs::path binaryDir = fs::canonical(executable).parent_path();
+    fs::current_path(fs::temp_directory_path());
+    const fs::path deployed = renderlab::assetsDirectory(std::nullopt);
+    check(deployed.filename() == "assets" && fs::equivalent(deployed.parent_path(), binaryDir),
+          "Changing cwd must preserve the executable-relative asset directory");
+    const fs::path relative = fs::path(u8"\u8d44\u6e90 with spaces") / "textures";
+    const Arguments args = {"--assets", relative};
+    const auto parsed = renderlab::parseOptions(args);
+    check(renderlab::assetsDirectory(parsed.assets) == fs::current_path() / relative,
+          "Explicit relative Unicode paths must resolve against the launch cwd");
+    const auto absolute = binaryDir / "override assets";
+    check(renderlab::assetsDirectory(absolute) == absolute,
+          "Absolute overrides must survive a cwd change");
+}
+
+} // namespace
+
+#ifdef _WIN32
+int wmain(int, wchar_t* argv[]) {
+#else
+int main(int, char* argv[]) {
+#endif
+    try {
+        testOptions();
+        testAssetLocation(argv[0]);
+        std::cout << "CLI parsing and asset location checks passed\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "CLI test failed: " << error.what() << '\n';
+        return 1;
+    }
+}
