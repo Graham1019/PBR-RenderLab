@@ -1,4 +1,5 @@
 #version 410 core
+in vec3 worldPosition;
 in vec3 worldNormal;
 in vec3 worldTangent;
 flat in float handedness;
@@ -16,6 +17,21 @@ uniform vec3 uEmissiveFactor;
 uniform vec4 uSurface; // metallic, roughness, normal scale, occlusion strength
 uniform int uMode;
 uniform bool uApplyNormal;
+uniform vec3 uEye;
+uniform vec3 uDirection; // Propagation direction, opposite of L.
+uniform vec3 uDirectionalRGB;
+uniform vec4 uPointPositionNear[4]; // xyz in metres, w = minimum distance squared.
+uniform vec3 uPointRGB[4];
+
+const float PI = 3.141592653589793;
+
+// Scale first so the squared length stays in [1,3]. A zero result has no direction.
+vec3 unitDirection(vec3 a, float minimum) {
+    vec3 v = abs(a);
+    float size = max(max(v.x, v.y), v.z);
+    if (!(size > minimum)) return vec3(0);
+    return normalize(a / size);
+}
 
 vec3 displaySRGB(vec3 linear) {
     return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055, 12.92 * linear,
@@ -26,9 +42,43 @@ vec3 mappedNormal(vec3 n, vec3 t, vec3 b) {
     // Zero marks a face whose UV derivatives cannot define a tangent frame.
     if (!uApplyNormal || (uTextures & 4) == 0 || handedness == 0.0) return n;
     vec3 local = texture(uNormalMap, uv0).rgb * 2.0 - 1.0;
-    local.xy *= uSurface.z;
-    if (dot(local, local) == 0.0) return n;
+    if (all(equal(local.xy, vec2(0)))) return local.z < 0.0 ? -n : n;
+    float scale = uSurface.z;
+    // Normalize a proportional vector. Preserve axial directions even at extreme scales.
+    if (local.z == 0.0) local.xy *= sign(scale);
+    else if (abs(scale) > 1.0) local = vec3(local.xy * sign(scale), local.z / abs(scale));
+    else local.xy *= scale;
+    local = unitDirection(local, 0.0);
+    if (all(equal(local, vec3(0)))) return n;
     return normalize(mat3(t, b, n) * local);
+}
+
+void addLight(vec3 n, vec3 v, vec3 l, vec3 incident, vec3 c, float metallic, float roughness,
+              vec3 f0, inout vec3 diffuse, inout vec3 specular) {
+    float nl = clamp(dot(n, l), 0.0, 1.0);
+    float nv = clamp(dot(n, v), 0.0, 1.0);
+    if (nl <= 0.0 || nv <= 0.0) return;
+    vec3 h = unitDirection(v + l, 1e-8);
+    if (all(equal(h, vec3(0)))) return;
+    float nh = clamp(dot(n, h), 0.0, 1.0);
+    float vh = clamp(dot(v, h), 0.0, 1.0);
+
+    float alpha = roughness * roughness;
+    float a2 = alpha * alpha;
+    vec3 lateral = cross(n, h);
+    float width = dot(lateral, lateral) + a2 * nh * nh;
+    float distribution = a2 / (PI * width * width);
+    vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+
+    // Compute Vis*NdotL directly, dividing numerator and denominator by max(nl,nv).
+    // This keeps grazing-angle intermediates bounded without changing the sharp GGX peak.
+    float scale = max(nl, nv);
+    float ls = nl / scale, vs = nv / scale;
+    float smith = ls * sqrt(a2 + (1.0 - a2) * nv * nv)
+                + vs * sqrt(a2 + (1.0 - a2) * nl * nl);
+    float projectedVisibility = 0.5 * ls / smith;
+    diffuse += incident * nl * (1.0 - fresnel) * (1.0 - metallic) * c / PI;
+    specular += incident * distribution * projectedVisibility * fresnel;
 }
 
 void main() {
@@ -41,10 +91,12 @@ void main() {
     vec3 emissive = uEmissiveFactor;
     if ((uTextures & 16) != 0) emissive *= texture(uEmissive, uv0).rgb;
 
-    vec3 n = normalize(worldNormal);
-    vec3 t = worldTangent - n * dot(n, worldTangent);
+    vec3 n = unitDirection(worldNormal, 0.0);
+    if (all(equal(n, vec3(0)))) n = vec3(0, 0, 1);
+    vec3 rawTangent = unitDirection(worldTangent, 0.0);
+    vec3 t = rawTangent - n * dot(n, rawTangent);
     // An untextured primitive may have no source tangent. Keep its optional basis view finite.
-    if (dot(t, t) == 0.0) t = cross(abs(n.z) < 0.9 ? vec3(0,0,1) : vec3(0,1,0), n);
+    if (dot(t, t) <= 1e-12) t = cross(abs(n.z) < 0.9 ? vec3(0,0,1) : vec3(0,1,0), n);
     t = normalize(t);
     vec3 b = handedness == 0.0 ? cross(n, t) : cross(n, t) * handedness;
 
@@ -62,7 +114,28 @@ void main() {
     case 9: color = 0.5 * t + 0.5; break;
     case 10: color = 0.5 * b + 0.5; break;
     case 11: color = vec3(base.a); break;
+    case 12: case 13: case 14: {
+        vec3 normal = mappedNormal(n, t, b);
+        vec3 eye = unitDirection(uEye - worldPosition, 1e-8);
+        vec3 diffuse = vec3(0), specular = vec3(0);
+        vec3 f0 = mix(vec3(0.04), base.rgb, mr.x);
+        float r = clamp(mr.y, 0.1, 1.0);
+        if (any(greaterThan(uDirectionalRGB, vec3(0))))
+            addLight(normal, eye, unitDirection(-uDirection, 1e-8), uDirectionalRGB,
+                     base.rgb, mr.x, r, f0, diffuse, specular);
+        for (int i = 0; i < 4; ++i) {
+            if (!any(greaterThan(uPointRGB[i], vec3(0)))) continue;
+            vec3 delta = uPointPositionNear[i].xyz - worldPosition;
+            float distance2 = max(dot(delta, delta), uPointPositionNear[i].w);
+            vec3 incident = uPointRGB[i] / distance2;
+            addLight(normal, eye, unitDirection(delta, 1e-8), incident,
+                     base.rgb, mr.x, r, f0, diffuse, specular);
+        }
+        color = uMode == 13 ? diffuse : uMode == 14 ? specular : diffuse + specular + emissive;
+        break;
+    }
+    case 15: color = mix(vec3(0.04), base.rgb, mr.x); break;
     default: color = vec3(1,0,1); break;
     }
-    outColor = vec4(color, 1.0); // All M2 draw modes cover opaque primitives.
+    outColor = vec4(color, 1.0);
 }

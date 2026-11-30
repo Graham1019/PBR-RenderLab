@@ -21,16 +21,18 @@ def suite(executable, source, temp):
     case_path = root / 'case.gltf'
     verified = []
 
-    def run_case(name, doc, accepted=False):
+    def run_case(name, doc, accepted=False, reason=None):
         case_path.write_text(json.dumps(doc), encoding='utf-8')
         run = subprocess.run([executable, '--probe', 'case.gltf'], cwd=root, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, timeout=20)
         output = run.stdout.decode('utf-8', errors='replace')
         if run.returncode != (0 if accepted else 2) or (not accepted and 'case.gltf' not in output):
             raise AssertionError(f'{name}: exit {run.returncode}, diagnostic={output!r}')
+        if reason and reason not in output:
+            raise AssertionError(f'{name}: missing {reason!r} in diagnostic={output!r}')
         verified.append(name)
 
-    def mutate(name, path, value, accepted=False):
+    def mutate(name, path, value, accepted=False, reason=None):
         doc = copy.deepcopy(base)
         obj = doc
         for key in path[:-1]:
@@ -39,9 +41,26 @@ def suite(executable, source, temp):
             del obj[path[-1]]
         else:
             obj[path[-1]] = value
-        run_case(name, doc, accepted)
+        run_case(name, doc, accepted, reason)
 
     run_case('valid external in non-ASCII directory', base, True)
+    scale = ['materials', 0, 'normalTexture', 'scale']
+    for value in (0, 3.402823466e38, -3.402823466e38):
+        mutate(f'finite normalScale {value}', scale, value, True)
+    mutate('normalScale outside float', scale, 1e100, reason='invalid normalScale')
+    mutate('translated panels near world limit', ['nodes', 0, 'translation'], [9999,0,0], True)
+    mutate('finite extreme translation', ['nodes', 0, 'translation'], [1e35,0,0], reason='translation outside')
+    mutate('transformed bounds exceed world', ['nodes', 0, 'translation'], [10000,0,0], reason='transformed mesh bounds')
+    mutate('finite extreme stretch', ['nodes', 0, 'scale'], [1e30,1,1], reason='transform stretch')
+    mutate('tiny inverse scale', ['nodes', 0, 'scale'], [1e-20,1,1], reason='inverse stretch')
+    mutate('ill-conditioned normal matrix', ['nodes', 0, 'scale'], [100, .005, 1], reason='condition number')
+    hierarchy = copy.deepcopy(base)
+    hierarchy['nodes'][0]['scale'] = [200,200,200]
+    hierarchy['nodes'][1]['scale'] = [200,200,200]
+    run_case('composed world scale exceeds per-node budget', hierarchy, reason='transform stretch')
+    small = copy.deepcopy(base)
+    small['nodes'] = [{'mesh':0, 'translation':[9999,0,0], 'scale':[.002,.002,.002]}]
+    run_case('unresolvable offset and camera', small, reason='too small relative to frame center')
     mutate('scene zero when no default is given', ['scene'], None, True)
     (root / '贴图.png').write_bytes(png)
     mutate('Unicode external image filename', ['images', 0, 'uri'], '贴图.png', True)
@@ -130,6 +149,7 @@ def suite(executable, source, temp):
     vert = base['bufferViews'][0]['byteOffset']
     for name, spec, offset, values in [
         ('nonfinite position', '<f', 4, [float('inf')]),
+        ('finite extreme position', '<f', 4, [1e35]),
         ('nonfinite normal', '<f', 16, [float('nan')]),
         ('zero normal', '<3f', 16, [0,0,0]),
         ('nonfinite tangent', '<f', 32, [float('nan')]),

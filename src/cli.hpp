@@ -7,13 +7,16 @@
 
 namespace renderlab {
 
-enum class Scene { Geometry, Triangle, Assets };
+enum class Scene { Geometry, Triangle, Assets, Pbr };
 
 struct Options {
     Scene scene = Scene::Geometry;
     bool help = false;
     bool smoke = false;
+    bool normalMap = true;
     int frames = 3;
+    float ev = 0;
+    std::optional<std::filesystem::path> capture;
     std::optional<std::filesystem::path> assets;
     std::optional<std::filesystem::path> model;
     std::optional<std::string> view;

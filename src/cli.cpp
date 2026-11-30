@@ -63,19 +63,23 @@ Options parseOptions(std::span<const fs::path> args) {
     Options options;
     bool hasFrames = false;
     bool hasScene = false;
+    bool hasExposure = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto flag = utf8Text(args[i]);
         if (flag == "--help") {
             options.help = true;
         } else if (flag == "--smoke") {
             options.smoke = true;
+        } else if (flag == "--no-normal-map") {
+            options.normalMap = false;
         } else if (flag == "--scene") {
             if (hasScene || i + 1 == args.size()) throw std::invalid_argument("Expected one --scene NAME argument");
             const auto scene = utf8Text(args[++i]);
             if (scene == "geometry") options.scene = Scene::Geometry;
             else if (scene == "triangle") options.scene = Scene::Triangle;
             else if (scene == "assets") options.scene = Scene::Assets;
-            else throw std::invalid_argument("--scene expects assets, geometry or triangle");
+            else if (scene == "pbr") options.scene = Scene::Pbr;
+            else throw std::invalid_argument("--scene expects pbr, assets, geometry or triangle");
             hasScene = true;
         } else if (flag == "--frames") {
             if (hasFrames || i + 1 == args.size()) {
@@ -83,16 +87,26 @@ Options parseOptions(std::span<const fs::path> args) {
             }
             options.frames = parseFrames(args[++i]);
             hasFrames = true;
+        } else if (flag == "--ev") {
+            if (hasExposure || ++i == args.size()) throw std::invalid_argument("Expected one --ev VALUE");
+            const auto value = utf8Text(args[i]);
+            std::size_t length{};
+            try { options.ev = std::stof(value, &length); }
+            catch (const std::exception&) { throw std::invalid_argument("--ev requires a number in [-4,4]"); }
+            if (length != value.size() || !(options.ev >= -4 && options.ev <= 4))
+                throw std::invalid_argument("--ev requires a number in [-4,4]");
+            hasExposure = true;
         } else if (flag == "--view") {
             if (options.view || ++i == args.size()) throw std::invalid_argument("Expected one --view MODE");
             const auto view = utf8Text(args[i]);
             if (view != "base" && view != "metallic" && view != "roughness" && view != "ao" &&
-                view != "emissive" && view != "normal" && view != "mapped" && view != "uv") {
+                view != "emissive" && view != "normal" && view != "mapped" && view != "uv" &&
+                view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
                 throw std::invalid_argument("Unknown asset view: " + view);
             }
             options.view = view;
-        } else if (flag == "--assets" || flag == "--model") {
-            auto& path = flag == "--assets" ? options.assets : options.model;
+        } else if (flag == "--assets" || flag == "--model" || flag == "--capture") {
+            auto& path = flag == "--assets" ? options.assets : flag == "--model" ? options.model : options.capture;
             if (path || i + 1 == args.size() || args[i + 1].empty() ||
                 utf8Text(args[i + 1]).starts_with("--")) {
                 throw std::invalid_argument("Expected one path following " + flag);
@@ -102,11 +116,15 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
-    if (options.model || options.view) {
-        if (hasScene && options.scene != Scene::Assets)
-            throw std::invalid_argument("--model and --view require the assets scene");
-        options.scene = Scene::Assets;
-    }
+    if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
+    if (!options.normalMap && options.scene != Scene::Assets)
+        throw std::invalid_argument("--no-normal-map requires the assets scene");
+    if (options.model && options.scene != Scene::Assets)
+        throw std::invalid_argument("--model requires the assets scene");
+    if ((options.view || hasExposure) && options.scene != Scene::Assets && options.scene != Scene::Pbr)
+        throw std::invalid_argument("--view and --ev require the assets or pbr scene");
+    if (options.capture && !options.smoke)
+        throw std::invalid_argument("--capture requires --smoke");
     if (hasFrames && !options.smoke) {
         throw std::invalid_argument("--frames requires --smoke");
     }

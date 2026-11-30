@@ -1,5 +1,6 @@
 #include "asset_scene.hpp"
 #include "path_text.hpp"
+#include "pbr_scene.hpp"
 
 #include <imgui.h>
 #include <glm/common.hpp>
@@ -9,50 +10,16 @@
 #include <limits>
 
 namespace renderlab {
-namespace {
-
-struct ViewOption { const char* key; const char* label; MaterialView mode; };
-constexpr std::array views{
-    ViewOption{"base", "Base Color", MaterialView::BaseColor},
-    ViewOption{"metallic", "Metallic", MaterialView::Metallic},
-    ViewOption{"roughness", "Roughness", MaterialView::Roughness},
-    ViewOption{"ao", "Ambient Occlusion", MaterialView::Occlusion},
-    ViewOption{"emissive", "Emissive", MaterialView::Emissive},
-    ViewOption{"normal", "Geometric World Normal", MaterialView::GeometricNormal},
-    ViewOption{"mapped", "Mapped World Normal", MaterialView::MappedNormal},
-    ViewOption{"uv", "UV0", MaterialView::UV0}
-};
-
-} // namespace
-
 AssetScene::Model::Model(const std::filesystem::path& file, const std::filesystem::path& shaders)
     : path(file), data(importAsset(file)), gpu(shaders, data) {
-    low = glm::vec3(std::numeric_limits<float>::max());
-    high = -low;
-    // Transform the eight corners of each local AABB once per instance.
-    std::vector<std::pair<glm::vec3, glm::vec3>> bounds;
+    low = data.worldLow;
+    high = data.worldHigh;
     for (const auto& mesh : data.meshes) {
-        glm::vec3 a(std::numeric_limits<float>::max()), b(-a);
         for (const auto& p : mesh.primitives) {
             ++primitives;
             geometricNormalFaces += p.geometricNormalFaces;
             vertices += p.geometry.vertices.size();
             triangles += p.geometry.indices.size() / 3;
-            for (const auto& v : p.geometry.vertices) {
-                a = glm::min(a, v.position);
-                b = glm::max(b, v.position);
-            }
-        }
-        bounds.emplace_back(a, b);
-    }
-    for (const auto& node : data.nodes) {
-        if (!node.mesh) continue;
-        const auto& [a, b] = bounds.at(*node.mesh);
-        for (int i = 0; i < 8; ++i) {
-            const glm::vec4 point(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z, 1);
-            const glm::vec3 world(node.world * point);
-            low = glm::min(low, world);
-            high = glm::max(high, world);
         }
     }
     std::cout << "model=" << utf8Text(path) << " nodes=" << data.nodes.size()
@@ -66,25 +33,29 @@ void AssetScene::load(const std::filesystem::path& path, float aspect) {
     auto next = std::make_unique<Model>(path, root_ / "shaders");
     OrbitCamera nextCamera;
     nextCamera.frameBounds(next->low, next->high, aspect);
+    const auto center = nextCamera.target();
+    const float radius = 0.5f * glm::length(next->high - next->low);
+    const auto nextLights = defaultLighting(center, radius);
     model_ = std::move(next);
+    lightCenter_ = center;
+    lightRadius_ = radius;
+    lights = nextLights;
     camera = nextCamera;
     selectedMaterial_ = 0;
     error_.clear();
 }
 
 AssetScene::AssetScene(const std::filesystem::path& assets, const std::optional<std::filesystem::path>& model,
-                       const std::optional<std::string>& initialView, float aspect) : root_(assets) {
+                       const std::optional<std::string>& initialView, float aspect, bool normalMap) : root_(assets), normalMap_(normalMap) {
     choices_ = {assets / "models/WaterBottle/WaterBottle.glb", assets / "models/diagnostic/diagnostic.gltf"};
     const auto path = model ? std::filesystem::absolute(*model) : choices_.front();
     if (std::find(choices_.begin(), choices_.end(), path) == choices_.end()) choices_.push_back(path);
-    if (initialView) {
-        for (const auto& v : views) if (*initialView == v.key) view_ = v.mode;
-    }
+    if (initialView) view_ = materialViewForKey(*initialView);
     load(path, aspect);
 }
 
 void AssetScene::draw(int width, int height) const {
-    model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_);
+    model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_, lights, camera.position());
 }
 
 int AssetScene::verifyDisplayedFixture(int width, int height) const {
@@ -129,13 +100,8 @@ void AssetScene::controls(float aspect) {
         ImGui::EndCombo();
     }
     if (!error_.empty()) ImGui::TextWrapped("%s", error_.c_str());
-    const auto current = std::find_if(views.begin(), views.end(), [this](auto v) { return v.mode == view_; });
-    ImGui::SetNextItemWidth(200);
-    if (ImGui::BeginCombo("View", current->label)) {
-        for (const auto& v : views)
-            if (ImGui::Selectable(v.label, view_ == v.mode)) view_ = v.mode;
-        ImGui::EndCombo();
-    }
+    materialViewControls(view_);
+    if (usesLightingPass(view_)) lightingControls(lights, lightCenter_, lightRadius_);
     ImGui::Checkbox("Enable normal map", &normalMap_);
     if (ImGui::Button("Reset camera (R)")) camera.reset();
     const auto& model = *model_;
@@ -153,7 +119,8 @@ void AssetScene::controls(float aspect) {
         ImGui::TextUnformatted(m.name.c_str());
         ImGui::Text("Base factor %.2f %.2f %.2f %.2f", m.baseColorFactor.r, m.baseColorFactor.g,
                     m.baseColorFactor.b, m.baseColorFactor.a);
-        ImGui::Text("Metallic %.2f   Roughness %.2f", m.metallicFactor, m.roughnessFactor);
+        ImGui::Text("Metallic %.2f   Roughness factor %.2f", m.metallicFactor, m.roughnessFactor);
+        ImGui::TextUnformatted("BRDF roughness = max(0.1, texture G x factor)");
         ImGui::Text("Normal scale %.2f   AO strength %.2f", m.normalScale, m.occlusionStrength);
         ImGui::Text("Emissive %.2f %.2f %.2f", m.emissiveFactor.r, m.emissiveFactor.g, m.emissiveFactor.b);
         constexpr std::array labels{"Base", "Metal/Rough", "Normal", "AO", "Emissive"};

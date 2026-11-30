@@ -6,6 +6,11 @@
 
 namespace renderlab {
 
+inline constexpr float maxSceneCoordinate = 10000.0f;
+
+// Returns the framing radius in metres, rejecting bounds outside the float camera domain.
+double framingRadius(glm::vec3 low, glm::vec3 high);
+
 struct Transform {
     glm::vec3 translation{0.0f};
     glm::vec3 rotationDegrees{0.0f};
@@ -24,8 +29,8 @@ public:
     float pitchDegrees() const { return pitch_; }
     float distance() const { return distance_; }
     float fovDegrees() const { return 48.0f; }
-    float nearPlane() const { return near_; }
-    float farPlane() const { return far_; }
+    float nearPlane() const;
+    float farPlane() const;
 
     glm::mat4 view() const;
     glm::mat4 projection(int width, int height) const;
@@ -33,11 +38,13 @@ public:
     void zoom(float scroll);
     void reset();
     void frameBounds(glm::vec3 low, glm::vec3 high, float aspect);
+    void setHomeAngles(float yawDegrees, float pitchDegrees);
 
 private:
     glm::vec3 target_{0.0f, 0.8f, 0.0f};
     float homeDistance_ = 8.0f, minDistance_ = 1.5f, maxDistance_ = 30.0f;
-    float near_ = 0.1f, far_ = 100.0f;
+    float frameRadius_{};
+    float homeYaw_ = 20.0f, homePitch_ = 19.0f;
     float yaw_ = 20.0f;
     float pitch_ = 19.0f;
     float distance_ = 8.0f;

@@ -58,6 +58,7 @@ struct AssetData {
     std::vector<AssetNode> nodes; // Selected scene, parents precede children.
     std::vector<MaterialData> materials;
     std::vector<ImageData> images;
+    glm::vec3 worldLow{}, worldHigh{}; // Validated aggregate bounds for the selected imported scene.
 };
 
 AssetData importAsset(const std::filesystem::path& path);

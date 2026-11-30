@@ -1,5 +1,6 @@
 #include "asset_internal.hpp"
 #include "path_text.hpp"
+#include "scene_math.hpp"
 
 #include <cgltf.h>
 #include <glm/geometric.hpp>
@@ -11,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -148,14 +150,37 @@ struct ParseBudget {
     }
 };
 
-bool finiteMatrix(const glm::mat4& matrix) {
-    return std::all_of(glm::value_ptr(matrix), glm::value_ptr(matrix)+16, [](float v){ return std::isfinite(v); });
+bool inSceneRange(glm::dvec3 point) {
+    return glm::all(glm::lessThanEqual(glm::abs(point), glm::dvec3(maxSceneCoordinate)));
 }
+
+struct Bounds {
+    glm::dvec3 low{std::numeric_limits<double>::infinity()};
+    glm::dvec3 high{-std::numeric_limits<double>::infinity()};
+    void include(glm::dvec3 point) {
+        low = glm::min(low, point);
+        high = glm::max(high, point);
+    }
+};
+
+double infinityNorm(const glm::dmat3& m) {
+    const auto rowSums = glm::abs(m[0]) + glm::abs(m[1]) + glm::abs(m[2]);
+    return std::max({rowSums.x, rowSums.y, rowSums.z});
+}
+
 void checkTransform(const glm::mat4& m) {
-    require(finiteMatrix(m) && m[0].w == 0 && m[1].w == 0 && m[2].w == 0 && m[3].w == 1,
+    const auto* values = glm::value_ptr(m);
+    require(std::all_of(values, values+16, [](float v){return std::isfinite(v);}) &&
+            m[0].w == 0 && m[1].w == 0 && m[2].w == 0 && m[3].w == 1,
             "non-finite or non-affine node transform");
-    auto det = glm::determinant(glm::mat3(m));
-    require(std::isfinite(det) && det > 0 && finiteMatrix(glm::inverse(m)), "singular or mirrored world transform");
+    require(inSceneRange(glm::dvec3(m[3])), "node translation outside +/-10000 m");
+    const glm::dmat3 linear(m);
+    const auto stretch = infinityNorm(linear);
+    require(stretch <= 1e4, "transform stretch outside supported range");
+    require(glm::determinant(linear) > 0, "singular or mirrored transform");
+    const auto inverseStretch = infinityNorm(glm::inverse(linear));
+    require(inverseStretch <= 1e4 && stretch * inverseStretch <= 1e4,
+            "inverse stretch or condition number outside supported range");
 }
 void unitInterval(float value) {
     require(value >= 0 && value <= 1, "material factor outside [0,1]");
@@ -187,6 +212,8 @@ private:
     std::vector<Bytes> storage;
     std::map<const cgltf_material*,std::size_t> materials;
     std::map<const cgltf_mesh*,std::size_t> meshes;
+    std::vector<Bounds> meshBounds;
+    Bounds worldBounds;
     struct ImageSource { std::size_t id; std::string mime; };
     std::map<std::string,ImageSource> images;
     std::set<const cgltf_node*> visited;
@@ -223,6 +250,9 @@ AssetData Importer::run() {
     });
     for (std::size_t i=0; i<scene->nodes_count; ++i) node(*scene->nodes[i], std::nullopt, 0);
     require(!out.meshes.empty(), "selected scene contains no drawable meshes");
+    out.worldLow = glm::vec3(worldBounds.low);
+    out.worldHigh = glm::vec3(worldBounds.high);
+    framingRadius(out.worldLow, out.worldHigh); // Check the same float bounds the interactive camera receives.
     return std::move(out);
 }
 
@@ -352,6 +382,7 @@ PrimitiveData Importer::primitive(const cgltf_primitive& p) {
     for (std::size_t i=0; i<n; ++i) {
         Vertex v{};
         v.position = attribute<3>(*pos,i);
+        require(inSceneRange(v.position), "POSITION outside +/-10000 m");
         v.normal = attribute<3>(*norm,i);
         require(std::abs(glm::length(v.normal)-1.f) <= .002f, "invalid non-unit NORMAL");
         if (uv) v.uv = attribute<2>(*uv,i);
@@ -402,6 +433,10 @@ std::size_t Importer::mesh(const cgltf_mesh& in) {
             m.primitives.push_back(at(label("primitive",i), [&]{ return primitive(in.primitives[i]); }));
         auto id = out.meshes.size();
         meshes.emplace(&in,id);
+        Bounds bounds;
+        for (const auto& primitive : m.primitives)
+            for (const auto& vertex : primitive.geometry.vertices) bounds.include(vertex.position);
+        meshBounds.push_back(bounds);
         out.meshes.push_back(std::move(m));
         return id;
     });
@@ -420,15 +455,31 @@ void Importer::node(const cgltf_node& in, std::optional<std::size_t> parent, uns
         n.name = in.name ? in.name : "Node";
         n.parent = parent;
         cgltf_node_transform_local(&in,glm::value_ptr(n.local));
+        checkTransform(n.local);
         if (in.has_matrix) {
             const glm::vec3 x = glm::normalize(glm::vec3(n.local[0])), y = glm::normalize(glm::vec3(n.local[1])),
                             z = glm::normalize(glm::vec3(n.local[2]));
             require(std::abs(glm::dot(x,y)) < .002f && std::abs(glm::dot(x,z)) < .002f &&
                     std::abs(glm::dot(y,z)) < .002f, "singular or non-TRS local matrix");
         }
-        n.world = parent ? out.nodes[*parent].world*n.local : n.local;
-        checkTransform(n.world);
-        if (in.mesh) n.mesh = mesh(*in.mesh);
+        // Accepted local/parent matrices are bounded. Multiply in double and validate
+        // the rounded result actually passed to the GPU, including its inverse.
+        n.world = n.local;
+        if (parent) {
+            n.world = glm::mat4(glm::dmat4(out.nodes[*parent].world) * glm::dmat4(n.local));
+            checkTransform(n.world);
+        }
+        if (in.mesh) {
+            n.mesh = mesh(*in.mesh);
+            const auto& [low, high] = meshBounds.at(*n.mesh);
+            const glm::dmat4 world(n.world);
+            for (int i = 0; i < 8; ++i) {
+                const glm::dvec4 corner(i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z, 1);
+                const glm::dvec3 point(world * corner);
+                require(inSceneRange(point), "transformed mesh bounds outside +/-10000 m");
+                worldBounds.include(point);
+            }
+        }
         out.nodes.push_back(std::move(n));
     });
     for (std::size_t i=0; i<in.children_count; ++i) node(*in.children[i],id,depth+1);

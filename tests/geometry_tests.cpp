@@ -216,6 +216,42 @@ void testCamera() {
     camera.orbit(15, 30);
     camera.reset();
     check(close(camera.position(), fittedEye), "Asset reset must restore model framing");
+
+    // A one-metre panel remains representable near the edge of this lab's world.
+    camera.frameBounds({9998,-1,-1}, {10000,1,1}, 1);
+    camera.setHomeAngles(0, 0);
+    const auto home = camera.position();
+    for (float wheel : {1000.f, -1000.f}) {
+        camera.zoom(wheel);
+        camera.orbit(32, 85);
+        const float offset = glm::length(camera.position() - camera.target());
+        check(std::abs(offset / camera.distance() - 1) < .005f, "Translated near-vertical orbit lost precision");
+        const auto proj = camera.projection(100, 100);
+        check(close(ndc(proj, {0,0,-camera.nearPlane()}).z, -1, .0001f) &&
+              close(ndc(proj, {0,0,-camera.farPlane()}).z, 1, .0001f), "Framed clip planes indistinguishable");
+    }
+    camera.reset();
+    check(camera.position() == home && camera.yawDegrees() == 0 && camera.pitchDegrees() == 0, "Custom home view");
+    expectInvalid([&] { camera.frameBounds({0,0,0}, {1,-1,0}, 1); }, "Inverted bounds accepted");
+    expectInvalid([&] { camera.frameBounds({9999,0,0}, {9999.01f,.01f,0}, 1); }, "Unresolvable orbit accepted");
+    expectInvalid([&] { camera.frameBounds({0,0,0}, {1,1,1}, 1e-35f); }, "Unresolvable projection accepted");
+    expectInvalid([&] { camera.frameBounds({0,0,0}, {1e30f,1,1}, 1); }, "Out-of-range bounds accepted");
+    check(camera.position() == home, "Rejected asset framing changed active camera");
+
+    // Exercise very small and large centered bounds at an extreme drawable aspect.
+    for (float halfExtent : {.00011f, 10000.f}) {
+        camera.frameBounds(glm::vec3(-halfExtent), glm::vec3(halfExtent), 1.0f / 16384);
+        for (float scroll : {0.f, -1000.f}) {
+            camera.zoom(scroll);
+            const auto vp = camera.projection(1, 16384) * camera.view();
+            for (float x : {-halfExtent, halfExtent}) for (float z : {-halfExtent, halfExtent}) {
+                const auto clip = ndc(vp, {x,halfExtent,z});
+                check(std::abs(clip.x)<1 && std::abs(clip.y)<1 && std::abs(clip.z)<1,
+                      "Boundary-scale asset outside narrow framebuffer");
+            }
+            camera.reset();
+        }
+    }
 }
 
 } // namespace

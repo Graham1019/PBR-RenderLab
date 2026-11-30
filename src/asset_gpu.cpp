@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <sstream>
@@ -127,20 +128,64 @@ void Texture2D::bind(TextureSlot unit) const {
     glBindTexture(GL_TEXTURE_2D, id_);
 }
 
-AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset)
+MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
     : program_(shaderDir / "material.vert", shaderDir / "material.frag"),
       viewProjection_(program_.required("uViewProjection")), model_(program_.required("uModel")),
       normal_(program_.required("uNormalMatrix")), mode_(program_.required("uMode")),
       applyNormal_(program_.required("uApplyNormal")), present_(program_.required("uTextures")),
       baseColorFactor_(program_.required("uBaseColorFactor")), surface_(program_.required("uSurface")),
-      emissiveFactor_(program_.required("uEmissiveFactor")) {
-    constexpr std::array<const char*, slotCount> uniforms{
+      emissiveFactor_(program_.required("uEmissiveFactor")), eye_(program_.required("uEye")),
+      direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")) {
+    constexpr std::array uniforms{
         "uBaseColor", "uMetallicRoughness", "uNormalMap", "uOcclusion", "uEmissive"
     };
-    for (std::size_t slot = 0; slot < slotCount; ++slot) {
+    for (std::size_t slot = 0; slot < uniforms.size(); ++slot) {
         program_.set(program_.required(uniforms[slot]), static_cast<int>(slot));
     }
 
+    points_.reserve(Lighting::pointCount);
+    for (std::size_t i = 0; i < Lighting::pointCount; ++i) {
+        const auto suffix = "[" + std::to_string(i) + "]";
+        points_.push_back({program_.required(("uPointPositionNear" + suffix).c_str()),
+                           program_.required(("uPointRGB" + suffix).c_str())});
+    }
+}
+
+void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
+                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const {
+    program_.use();
+    program_.set(viewProjection_, projection * view);
+    program_.set(mode_, static_cast<int>(mode));
+    program_.set(applyNormal_, static_cast<int>(normalMapEnabled));
+    if (!usesLightingPass(mode)) return;
+    lights.validate();
+    if (!(std::isfinite(eye.x) && std::isfinite(eye.y) && std::isfinite(eye.z)))
+        throw std::invalid_argument("Direct lighting requires a finite eye position");
+    program_.set(eye_, eye);
+    const auto& sun = lights.directional;
+    program_.set(direction_, sun.direction);
+    program_.set(directionalRGB_, sun.color * (sun.enabled ? sun.intensity : 0.f));
+    for (std::size_t i = 0; i < points_.size(); ++i) {
+        const auto& p = lights.points[i];
+        program_.set(points_[i].positionNear, glm::vec4(p.position, p.minDistance * p.minDistance));
+        program_.set(points_[i].rgb, p.color * (p.enabled ? p.intensity : 0.f));
+    }
+}
+
+void MaterialProgram::transform(const glm::mat4& model, const glm::mat3& normal) const {
+    program_.set(model_, model);
+    program_.set(normal_, normal);
+}
+
+void MaterialProgram::factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emissive, int textures) const {
+    program_.set(present_, textures);
+    program_.set(baseColorFactor_, base);
+    program_.set(surface_, surface);
+    program_.set(emissiveFactor_, emissive);
+}
+
+AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset)
+    : program_(shaderDir) {
     // Keys compare the decoded image identity and effective sampling parameters.
     using Key = std::tuple<std::size_t, ColorSpace, int, int, int, int>;
     std::map<Key, std::size_t> shared;
@@ -178,25 +223,18 @@ AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asse
     for (const auto& node : asset.nodes) {
         if (!node.mesh) continue;
         if (*node.mesh >= meshes_.size()) throw std::out_of_range("Unknown GPU node mesh");
-        instances_.push_back({node.world, glm::transpose(glm::inverse(glm::mat3(node.world))), *node.mesh});
+        instances_.push_back({node.world, glm::mat3(glm::transpose(glm::inverse(glm::dmat3(node.world)))), *node.mesh});
     }
 }
 
 void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
-                    MaterialView mode, bool normalMapEnabled) const {
-    program_.use();
-    program_.set(viewProjection_, projection * view);
-    program_.set(mode_, static_cast<int>(mode));
-    program_.set(applyNormal_, static_cast<int>(normalMapEnabled));
+                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const {
+    program_.begin(view, projection, mode, normalMapEnabled, lights, eye);
     for (const auto& instance : instances_) {
-        program_.set(model_, instance.model);
-        program_.set(normal_, instance.normal);
+        program_.transform(instance.model, instance.normal);
         for (const auto& primitive : meshes_[instance.mesh]) {
             const auto& material = materials_[primitive.material];
-            program_.set(present_, material.present);
-            program_.set(baseColorFactor_, material.baseColor);
-            program_.set(surface_, material.surface);
-            program_.set(emissiveFactor_, material.emissive);
+            program_.factors(material.baseColor, material.surface, material.emissive, material.present);
             for (std::size_t i = 0; i < slotCount; ++i) {
                 if (material.present & (1 << i)) textures_[material.textures[i]].bind(static_cast<TextureSlot>(i));
             }

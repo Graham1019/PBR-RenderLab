@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace renderlab {
@@ -42,6 +43,14 @@ glm::mat4 OrbitCamera::view() const {
     return glm::lookAtRH(position(), target(), {0, 1, 0});
 }
 
+float OrbitCamera::nearPlane() const {
+    return frameRadius_ > 0 ? std::max(0.01f * frameRadius_, distance_ - 1.25f * frameRadius_) : 0.1f;
+}
+
+float OrbitCamera::farPlane() const {
+    return frameRadius_ > 0 ? distance_ + 1.25f * frameRadius_ : 100.0f;
+}
+
 glm::mat4 OrbitCamera::projection(int width, int height) const {
     if (width <= 0 || height <= 0) {
         throw std::invalid_argument("Projection requires positive framebuffer dimensions");
@@ -66,24 +75,46 @@ void OrbitCamera::zoom(float scroll) {
 }
 
 void OrbitCamera::reset() {
-    yaw_ = 20.0f;
-    pitch_ = 19.0f;
+    yaw_ = homeYaw_;
+    pitch_ = homePitch_;
     distance_ = homeDistance_;
 }
 
+void OrbitCamera::setHomeAngles(float yawDegrees, float pitchDegrees) {
+    if (!std::isfinite(yawDegrees) || !std::isfinite(pitchDegrees) || std::abs(pitchDegrees) > 85.0f)
+        throw std::invalid_argument("Invalid home orbit angles");
+    homeYaw_ = std::remainder(yawDegrees, 360.0f);
+    homePitch_ = pitchDegrees;
+    reset();
+}
+
+double framingRadius(glm::vec3 low, glm::vec3 high) {
+    for (int axis = 0; axis < 3; ++axis) {
+        if (!(low[axis] >= -maxSceneCoordinate && low[axis] <= high[axis] && high[axis] <= maxSceneCoordinate))
+            throw std::invalid_argument("Unordered or out-of-range world bounds (+/-10000 m)");
+    }
+    const double radius = 0.5 * glm::length(glm::dvec3(high) - glm::dvec3(low));
+    if (radius < 0.0001) throw std::invalid_argument("Scene bounding radius below 0.0001 m");
+    // At the closest zoom even a near-vertical orbit needs a distinguishable horizontal offset.
+    const glm::vec3 center = glm::abs(glm::vec3(0.5 * (glm::dvec3(low) + glm::dvec3(high))));
+    const float largest = std::max({center.x, center.y, center.z});
+    const double spacing = std::nextafter(largest, std::numeric_limits<float>::infinity()) - largest;
+    if (radius * 0.1 < 64 * spacing)
+        throw std::invalid_argument("Scene too small relative to frame center for a float orbit camera");
+    return radius;
+}
+
 void OrbitCamera::frameBounds(glm::vec3 low, glm::vec3 high, float aspect) {
-    const glm::dvec3 size = glm::dvec3(high) - glm::dvec3(low);
-    const double radius = glm::length(size) * 0.5;
-    if (!(radius > 0 && std::isfinite(radius) && aspect > 0 && std::isfinite(aspect)))
-        throw std::runtime_error("Cannot frame empty or non-finite asset bounds");
-    const double halfAngle = std::atan(std::tan(glm::radians(24.0)) * std::min(1.0f, aspect));
-    target_ = glm::vec3(glm::dvec3(low) + 0.5 * size);
-    homeDistance_ = static_cast<float>(1.07 * radius / std::sin(halfAngle));
-    maxDistance_ = homeDistance_ * 8;
+    const double radius = framingRadius(low, high);
+    if (!(aspect > 0 && std::isfinite(aspect))) throw std::invalid_argument("Invalid framing aspect ratio");
+    const double halfAngle = std::atan(std::tan(glm::radians(0.5 * fovDegrees())) * std::min(1.0, double(aspect)));
+    const double home = 1.07 * radius / std::sin(halfAngle);
+    if (8 * home > radius * 1e6) throw std::invalid_argument("Aspect ratio exceeds float framing precision");
+    target_ = glm::vec3(0.5 * (glm::dvec3(low) + glm::dvec3(high)));
+    frameRadius_ = static_cast<float>(radius);
+    homeDistance_ = static_cast<float>(home);
+    maxDistance_ = static_cast<float>(8 * home);
     minDistance_ = static_cast<float>(radius * 0.1);
-    near_ = static_cast<float>(radius * 0.01);
-    far_ = maxDistance_ + static_cast<float>(2 * radius);
-    if (!(near_ > 0 && std::isfinite(far_))) throw std::runtime_error("Asset exceeds camera range");
     reset();
 }
 

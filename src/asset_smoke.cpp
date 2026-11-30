@@ -153,6 +153,31 @@ void nonuniformBasis(Frame& f, const std::filesystem::path& shaderDir) {
     f.pixel("M1 nonuniform varying geometric normal", 0,0, {163,128,250});
 }
 
+void normalScaleLimits(Frame& f, const std::filesystem::path& shaderDir, AssetData& data) {
+    auto& primitive = data.meshes.front().primitives.front();
+    auto& mat = data.materials.at(primitive.material);
+    // Both extreme scales overflow the squared length of a naively scaled normal.
+    mat.normalScale = 1e30f;
+    draw(AssetGpu(shaderDir, data), MaterialView::MappedNormal);
+    f.pixel("normalScale +1e30 finite tangent-plane limit", -.7f,.25f, {128,0,128});
+    mat.normalScale = -1e30f;
+    draw(AssetGpu(shaderDir, data), MaterialView::MappedNormal);
+    f.pixel("normalScale -1e30 finite tangent-plane limit", -.7f,.25f, {127,255,128});
+
+    // Sample exactly between a black and a white texel via the real linear sampler.
+    // RGB=.5 decodes to a zero tangent-space direction; the geometric normal is +Z.
+    auto& binding = mat.textures.at(static_cast<std::size_t>(TextureSlot::Normal)).value();
+    auto& image = data.images.at(binding.image);
+    image.width = 2;
+    image.height = 1;
+    image.rgba = {0,0,0,255, 255,255,255,255};
+    binding.sampler.minFilter = binding.sampler.magFilter = GL_LINEAR;
+    for (auto& vertex : primitive.geometry.vertices) vertex.uv = {.5f,.5f};
+    mat.normalScale = 1;
+    draw(AssetGpu(shaderDir, data), MaterialView::MappedNormal);
+    f.pixel("filtered zero normal falls back to geometry", -.7f,.25f, {128,128,255});
+}
+
 } // namespace
 
 void verifyAssetPixels(const std::filesystem::path& assets, int width, int height, int displayedChecks) {
@@ -179,6 +204,7 @@ void verifyAssetPixels(const std::filesystem::path& assets, int width, int heigh
     importedPixels(frame, gpu);
     storageControls(frame, shaders, data);
     nonuniformBasis(frame, shaders);
+    normalScaleLimits(frame, shaders, data);
     const auto ownershipChecks = verifyOwnership(shaders);
     std::cout << "M2 material/scene assertions=" << frame.checks
               << " ownership assertions=" << ownershipChecks << '\n';

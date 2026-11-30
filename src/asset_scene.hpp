@@ -11,12 +11,14 @@ namespace renderlab {
 
 struct AssetScene {
     AssetScene(const std::filesystem::path& assets, const std::optional<std::filesystem::path>& model,
-               const std::optional<std::string>& initialView, float aspect);
+               const std::optional<std::string>& initialView, float aspect, bool normalMap = true);
     void controls(float aspect);
     void draw(int width, int height) const;
     int verifyDisplayedFixture(int width, int height) const;
 
     OrbitCamera camera;
+    Lighting lights;
+    MaterialView view() const { return view_; }
 
 private:
     struct Model {
@@ -31,6 +33,8 @@ private:
     std::filesystem::path root_;
     std::vector<std::filesystem::path> choices_;
     std::unique_ptr<Model> model_;
+    glm::vec3 lightCenter_{};
+    float lightRadius_{};
     int selectedMaterial_{};
     MaterialView view_ = MaterialView::BaseColor;
     bool normalMap_ = true;

@@ -31,6 +31,14 @@ void testOptions() {
     const Arguments geometry = {"--scene", "geometry"};
     check(renderlab::parseOptions(triangle).scene == renderlab::Scene::Triangle, "Select triangle regression");
     check(renderlab::parseOptions(geometry).scene == renderlab::Scene::Geometry, "Select geometry explicitly");
+    const Arguments pbr = {"--scene", "pbr", "--view", "specular", "--ev", "-1.5"};
+    const auto gallery = renderlab::parseOptions(pbr);
+    check(gallery.scene == renderlab::Scene::Pbr && gallery.ev == -1.5f && gallery.view == "specular",
+          "PBR view and exposure");
+    expectInvalid({"--ev", "nan", "--scene", "pbr"}, "non-finite exposure");
+    expectInvalid({"--ev", "5", "--scene", "pbr"}, "exposure outside UI range");
+    expectInvalid({"--scene", "pbr", "--model", "b.glb"}, "model in procedural scene");
+    expectInvalid({"--capture", "a.ppm"}, "capture without smoke");
     expectInvalid({"--scene"}, "missing scene name");
     expectInvalid({"--scene", "sphere"}, "unknown scene name");
     expectInvalid({"--scene", "triangle", "--scene", "geometry"}, "repeated scene option");
