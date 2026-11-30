@@ -2,6 +2,8 @@
 
 展厅和 WaterBottle 可用同一套世界空间照明。离线资源为 Sergej Majboroda 拍摄的 **Studio Small 09**。仓库保留 Poly Haven 的原始 1K Radiance RGBE 和 CC0 许可。stb_image 读取线性浮点 RGB，输入限制为 -Y +X 排列、2:1、最大 2048×1024、编码文件不超过 32 MiB。每通道必须是 [0,60000] 内的有限值，以便转换成 half 存储。随附摄影图分辨率 1024×512，stb 使用 RGBE 尾数区间中点解码，最大线性通道为 526。[摄影资源及 SHA-256](../assets/environments/SOURCE.md) · [解码](../src/panorama.cpp)
 
+读取像素时使用带边界检查的 stb 输入回调。原始 RGBE 像素或 RLE 行缺少必需字节会报告截断；CPU 回归也检查这两种排列的完整文件。[读取回归](../tests/panorama_tests.cpp)
+
 ## 坐标与旋转
 
 世界为右手系，+Y 向上。源图首行是北极，读取后保持该行序。对单位方向 d，采样横坐标为 `0.5 + atan2(d.z,d.x)/(2π)`，纵坐标为 `acos(d.y)/π`。U 环绕、V 钳边。+X 在水平中线中央，+Z 向右四分之一圈，−X 位于水平接缝。生成每一张 cube 面时，令 s、t 为 framebuffer NDC，依次增加到右方、上方；将表中的向量单位化。

@@ -70,6 +70,8 @@ Options parseOptions(std::span<const fs::path> args) {
         const auto flag = utf8Text(args[i]);
         if (flag == "--help") {
             options.help = true;
+        } else if (flag == "--version") {
+            options.version = true;
         } else if (flag == "--memory-check") {
             options.memoryCheck = true;
         } else if (flag == "--benchmark") {

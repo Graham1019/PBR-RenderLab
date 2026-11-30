@@ -1,5 +1,6 @@
 #include "cli.hpp"
 #include "renderer.hpp"
+#include "source_version.hpp"
 
 #include <exception>
 #include <iostream>
@@ -15,6 +16,10 @@ int main(int argc, char* argv[]) {
     try {
         const std::vector<std::filesystem::path> args(argv + 1, argv + argc);
         const auto options = renderlab::parseOptions(args);
+        if (options.version) {
+            std::cout << "source_sha=" << RENDERLAB_SOURCE_REVISION << "\nbuild_config=" << RENDERLAB_BUILD_CONFIG << '\n';
+            return 0;
+        }
         if (options.help) {
             std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ibl] [--shadow] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
                          "       pbr_renderlab --help\n"
@@ -33,6 +38,7 @@ int main(int argc, char* argv[]) {
                          "  --benchmark PRESET  Fixed 800x600 direct, ibl, shadow-hard, shadow-pcf or shadow-high experiment\n"
                          "  --warmup N --samples N --output FILE.json  Write both frame CSV and JSON summary\n"
                          "  --memory-check      Exercise model switches, resource budgets and failure recovery\n"
+                         "  --version           Show the source revision and build configuration without a window\n"
                          "  --help              Print usage without opening a window\n";
             return 0;
         }

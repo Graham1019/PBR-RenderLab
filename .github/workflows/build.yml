@@ -20,9 +20,13 @@ jobs:
           - runner: macos-15
             configure: mac-debug
             build: mac-debug
+            config: Debug
+            python: python3
           - runner: windows-2022
             configure: windows-vs2022
             build: windows-release
+            config: Release
+            python: python
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,3 +38,16 @@ jobs:
         run: cmake --build --preset ${{ matrix.build }} --parallel
       - name: Run CPU tests
         run: ctest --preset ${{ matrix.build }} --output-on-failure --no-tests=error
+      - name: Install, verify contents and test relocated ZIP
+        env:
+          PYTHONUTF8: '1'
+        run: >-
+          ${{ matrix.python }} tools/package_runtime.py --build "build/${{ matrix.configure }}" --config "${{ matrix.config }}"
+          --prefix "${{ runner.temp }}/PBR 安装 ${{ matrix.config }}"
+          --archive "build/packages/PBR-RenderLab-${{ matrix.build }}.zip"
+      - name: Upload runtime ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/packages/PBR-RenderLab-${{ matrix.build }}.zip
+          if-no-files-found: error
+          archive: false

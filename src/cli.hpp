@@ -13,6 +13,7 @@ enum class Scene { Geometry, Triangle, Assets, Pbr };
 struct Options {
     Scene scene = Scene::Geometry;
     bool help = false;
+    bool version = false;
     bool smoke = false;
     bool ibl = false;
     bool shadow = false;

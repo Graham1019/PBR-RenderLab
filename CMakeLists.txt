@@ -62,6 +62,9 @@ target_compile_definitions(renderlab_renderer PRIVATE
 target_link_libraries(renderlab_renderer PUBLIC renderlab_cli PRIVATE renderlab_import renderlab_glad renderlab_imgui glfw)
 add_executable(pbr_renderlab src/main.cpp)
 renderlab_target_defaults(pbr_renderlab)
+add_dependencies(pbr_renderlab renderlab_version)
+target_include_directories(pbr_renderlab PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_compile_definitions(pbr_renderlab PRIVATE RENDERLAB_BUILD_CONFIG="$<CONFIG>")
 target_link_libraries(pbr_renderlab PRIVATE renderlab_renderer)
 
 set(runtime_dir "${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>")
@@ -83,6 +86,7 @@ add_custom_target(renderlab_assets
     VERBATIM
 )
 add_dependencies(pbr_renderlab renderlab_assets)
+include(cmake/Install.cmake)
 
 if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
@@ -138,5 +142,7 @@ if(BUILD_TESTING)
     renderlab_target_defaults(renderlab_cli_tests)
     target_link_libraries(renderlab_cli_tests PRIVATE renderlab_cli)
     add_test(NAME cli.logic COMMAND renderlab_cli_tests)
+    add_test(NAME cli.version COMMAND pbr_renderlab --version)
+    set_tests_properties(cli.version PROPERTIES PASS_REGULAR_EXPRESSION "build_config=$<CONFIG>")
     add_test(NAME cli.help COMMAND pbr_renderlab --help)
 endif()

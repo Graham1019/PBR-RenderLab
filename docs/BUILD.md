@@ -136,3 +136,18 @@ macOS 测试目录还包含 `renderlab_window_resize`。它调整自身窗口，
 | 模型或材质加载失败 | 对照错误中模型路径和 node/mesh/primitive/material 索引、资源目录及 [支持子集](ASSET_FORMAT.md)。 |
 | 尺寸或帧间隔与预期不同 | 对照逻辑窗口尺寸与 framebuffer 像素尺寸。面板显示相邻绘制帧的墙钟间隔，其中可包含刷新同步与事件处理。遇到最小化或零尺寸时清除上一帧时间点，恢复后的首帧重新计时。 |
 | 图形 smoke 失败 | 查看实际 GL/GLSL、错误阶段和采样 RGB。确认驱动、Shader 来源以及渲染窗口未被提前关闭。 |
+
+## 安装、校验与分发
+
+从仓库根目录构建 Release 后执行。新安装目录可以位于仓库外并含空格或中文。打包脚本同时生成可再校验的 JSON 文件清单，并验证 ZIP 解压后的可执行程序、资产、许可及文件哈希。
+
+```sh
+dest="/private/tmp/PBR 图形实验 Release"
+python3 tools/package_runtime.py --build build/mac-release --config Release --prefix "$dest" --archive build/packages/PBR-RenderLab-mac-release.zip
+(cd /tmp && "$dest/pbr_renderlab" --scene assets --ibl --shadow)
+python3 tools/package_runtime.py --verify "$dest"
+```
+
+Windows CI 使用相同脚本，将构建树换为 build/windows-vs2022，配置选 Release。手动安装可用 `cmake --install build/mac-release --config Release --prefix "$dest"`。原生安装不生成 ZIP 或脚本清单。通过 `--version` 可直接核对程序内嵌的实际源码和配置。`--benchmark direct --output result.json` 与 `--memory-check` 分别执行固定实验和独立模型切换。所有生产 Shader 均支持 GLSL 410 core。[性能命令](PERFORMANCE.md) · [运行包说明](RUN_PACKAGE.md)
+
+遇到 OpenGL context 创建失败时，检查图形会话和驱动的 4.1 Core 支持。资源错误包含具体路径，先用 `--version` 核对运行文件，再用包清单定位缺失或修改的文件。资产因取景、变换或预算被拒绝时，根据导入诊断检查尺度、包围盒和旧/新品资源重叠。[资产子集](ASSET_FORMAT.md) · [M7 验证](validation/M7.md)

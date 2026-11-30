@@ -4,6 +4,7 @@
 #include <stb_image.h>
 
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
@@ -13,6 +14,35 @@ namespace {
 bool validSize(int w, int h) {
     return h >= 1 && h <= 1024 && w == h * 2;
 }
+
+// stb's memory decoder substitutes zero at EOF. Preserve the same RGBE decoder and
+// flag a request for the next byte after the final (possibly short) buffered read.
+struct HdrInput {
+    const std::vector<stbi_uc>& bytes;
+    int pos{};
+    bool overread{};
+
+    static int read(void* user, char* destination, int count) {
+        auto& input = *static_cast<HdrInput*>(user);
+        const int available = static_cast<int>(input.bytes.size()) - input.pos;
+        const int size = std::min(count,available);
+        if (size > 0) std::memcpy(destination,input.bytes.data()+input.pos,static_cast<std::size_t>(size));
+        else if (count > 0) input.overread = true;
+        input.pos += size;
+        return size;
+    }
+    static void skip(void* user, int offset) {
+        auto& input = *static_cast<HdrInput*>(user);
+        const int end = static_cast<int>(input.bytes.size());
+        if (offset < -input.pos || offset > end-input.pos) input.overread = true;
+        else input.pos += offset;
+    }
+    static int eof(void* user) {
+        const auto& input = *static_cast<HdrInput*>(user);
+        return input.pos == static_cast<int>(input.bytes.size());
+    }
+};
+constexpr stbi_io_callbacks hdrCallbacks{HdrInput::read,HdrInput::skip,HdrInput::eof};
 } // namespace
 
 void validatePanorama(const Panorama& p) {
@@ -33,13 +63,15 @@ Panorama loadPanorama(const std::filesystem::path& file) {
     if (!input.read(reinterpret_cast<char*>(encoded.data()), bytes))
         throw std::runtime_error("Cannot read HDR panorama: " + utf8Text(file));
     const auto count = static_cast<int>(bytes);
-    int w{}, h{}, channels{};
-    if (!stbi_is_hdr_from_memory(encoded.data(), count) ||
-        !stbi_info_from_memory(encoded.data(), count, &w, &h, &channels) || !validSize(w, h))
+    const auto info = stbi_info2_from_memory(encoded.data(), count);
+    if (info.type != STBI_type_hdr || !validSize(info.x, info.y))
         throw std::runtime_error("Expected 2:1 Radiance RGBE panorama (-Y +X) up to 2048 x 1024: " + utf8Text(file));
-    Panorama result{w, h, {}};
+    Panorama result{info.x, info.y, {}};
+    HdrInput reader{encoded};
+    int w{}, h{}, channels{};
     std::unique_ptr<float, decltype(&stbi_image_free)> data(
-        stbi_loadf_from_memory(encoded.data(), count, &w, &h, &channels, 3), stbi_image_free);
+        stbi_loadf_from_callbacks(&hdrCallbacks, &reader, &w, &h, &channels, 3), stbi_image_free);
+    if (reader.overread) throw std::runtime_error("Truncated HDR pixel data: " + utf8Text(file));
     if (!data || result.width != w || result.height != h)
         throw std::runtime_error("HDR decode failed: " + utf8Text(file));
     result.rgb.assign(data.get(), data.get() + std::size_t(w) * h * 3);
