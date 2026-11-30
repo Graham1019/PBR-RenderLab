@@ -156,3 +156,17 @@ Wrong-owner rejection / optimized-out optional location -1 / required-missing re
 [early window close / Debug smoke, requested 10000 frames]
 exit=window-close
 Error: Window closed before smoke verification completed
+
+[Camera / GLFW backend input injection in the actual desktop GL context]
+PASS real GLFW window has focus
+scene.drag capture(mouse,key)=0,0 delta=60,-20 wheel=0 drag=1 eye=0.27204,2.59961,7.79021 distance=8
+PASS scene right drag changes eye
+scene.wheel capture(mouse,key)=0,0 delta=0,0 wheel=1 drag=0 eye=0.2365,2.3645,6.77249 distance=6.95487
+PASS wheel zooms in scene
+PASS R restores initial eye
+ui.drag capture(mouse,key)=1,0 delta=40,10 wheel=0 drag=0 eye=2.58709,3.40455,7.10797 distance=8
+PASS UI captures right drag without moving camera
+ui.wheel capture(mouse,key)=1,0 delta=0,0 wheel=1 drag=0 eye=2.58709,3.40455,7.10797 distance=8
+PASS UI captures wheel without changing distance
+PASS camera moved before button test
+PASS reset button restores initial eye
