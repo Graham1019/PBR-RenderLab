@@ -102,8 +102,9 @@ Dimensions dimensions(GLFWwindow* window) {
 }
 
 class DiagnosticPanel {
-public:
     DiagnosticPanel() = default;
+
+public:
     DiagnosticPanel(const DiagnosticPanel&) = delete;
     DiagnosticPanel& operator=(const DiagnosticPanel&) = delete;
     ~DiagnosticPanel() {
@@ -112,7 +113,7 @@ public:
         if (context_) ImGui::DestroyContext(context_);
     }
 
-    void initialize(GLFWwindow* window) {
+    explicit DiagnosticPanel(GLFWwindow* window) : DiagnosticPanel() {
         IMGUI_CHECKVERSION();
         context_ = ImGui::CreateContext();
         ImGui::GetIO().IniFilename = nullptr;
@@ -260,8 +261,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     std::optional<DemoScene> geometry;
     if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
     else geometry.emplace(assets / "shaders");
-    DiagnosticPanel panel;
-    panel.initialize(window);
+    DiagnosticPanel panel(window);
     checkGl("Graphics initialization");
     Dimensions lastSize = dimensions(window);
     std::optional<Clock::time_point> previousFrame;
@@ -329,7 +329,7 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
 #endif
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
     using Window = std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)>;
-    Window window(glfwCreateWindow(1100, 700, "PBR-RenderLab M1", nullptr, nullptr), glfwDestroyWindow);
+    Window window(glfwCreateWindow(1200, 700, "PBR-RenderLab M1", nullptr, nullptr), glfwDestroyWindow);
     if (!window) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
     glfwMakeContextCurrent(window.get());
     if (glfwGetCurrentContext() != window.get()) throw std::runtime_error("Cannot make OpenGL context current");
