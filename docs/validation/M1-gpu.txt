@@ -1,0 +1,158 @@
+M1 real desktop GL verification | 2026-11-30 | macOS 26.7.3 arm64
+Source 86cd80568c276000179a5b371d05219d3c475189
+Command per configuration: python3 tests/run_gpu_checks.py EXECUTABLE --output build/m1-evidence/CONFIG
+Output excerpts below retain measured values. The two in-process "expect FAIL" rows must reject their injected state.
+
+DEBUG
+Executable SHA-256 8d2225469eb653d396de243ce666ccd9e36ba5f52f90f0f4e7e3b244720d3ee2
+[triangle]
+smoke background rgb=(9,12,19) expected=(9,12,19) tolerance=6 PASS
+smoke red rgb=(205,54,63) expected dominant >=140 and >= each other channel + 50 PASS
+smoke green rgb=(54,195,86) expected dominant >=140 and >= each other channel + 50 PASS
+smoke blue rgb=(58,102,210) expected dominant >=140 and >= each other channel + 50 PASS
+smoke passed: 5 drawn frames
+exit=0
+
+[geometry-default]
+GL diagnostics=glGetError
+OS=macOS build=Debug
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+VSync=interval 1 requested
+window=1200x700 framebuffer=2400x1400
+depthBits=32 framebufferSRGB=disabled
+scene=geometry
+fixture framebuffer=default read=GL_BACK sRGB=off
+unlit order=far,near
+overlap pixel=(1368,756) rgb=(217,51,26) expected=(217,51,26) +/- 3 PASS
+far only pixel=(1848,741) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+near attachment pixel=(1368,756) depth=0.740741 expected=0.740741 +/- 0.0002 PASS
+far attachment pixel=(1848,741) depth=0.952381 expected=0.952381 +/- 0.0002 PASS
+unlit order=near,far
+overlap pixel=(1368,756) rgb=(217,51,26) expected=(217,51,26) +/- 3 PASS
+far only pixel=(1848,741) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+near attachment pixel=(1368,756) depth=0.740741 expected=0.740741 +/- 0.0002 PASS
+far attachment pixel=(1848,741) depth=0.952381 expected=0.952381 +/- 0.0002 PASS
+linear near pixel=(1368,756) rgb=(36,36,36) expected=(36,36,36) +/- 3 PASS
+linear far pixel=(1848,741) rgb=(109,109,109) expected=(109,109,109) +/- 3 PASS
+negative depth-off (expect FAIL) pixel=(1368,756) rgb=(26,89,217) expected=(217,51,26) +/- 3 FAIL
+negative depth-off last submitted pixel=(1368,756) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+world normal pixel=(1200,700) rgb=(113,117,254) expected=(113,117,254) +/- 3 PASS
+negative model normal (expect FAIL) pixel=(1200,700) rgb=(68,87,233) expected=(113,117,254) +/- 3 FAIL
+negative direct-model result pixel=(1200,700) rgb=(68,87,233) expected=(68,87,233) +/- 3 PASS
+interpolated world normal pixel=(1200,700) rgb=(128,128,255) expected=(128,128,255) +/- 3 PASS
+smoke passed: 5 drawn frames
+exit=0
+
+[bad-compile]
+ERROR: 0:11: Use of undeclared identifier 'undefined_test_color'
+ERROR: 0:13: Use of undeclared identifier 'color'
+ERROR: 0:16: Use of undeclared identifier 'color'
+ERROR: 0:18: Use of undeclared identifier 'color'
+exit=1
+
+[bad-link]
+ERROR: Input of fragment shader 'eyeDepth' differs in type/qualifiers to that written by vertex shader
+ERROR: Input of fragment shader 'eyeDepth' not written by vertex shader
+ERROR: Input of fragment shader 'worldNormal' not written by vertex shader
+exit=1
+
+[wrong-depth]
+overlap pixel=(1368,756) rgb=(26,89,217) expected=(217,51,26) +/- 3 FAIL
+Error: Geometry smoke: near surface did not win overlap
+exit=1
+
+[wrong-normal]
+world normal pixel=(1200,700) rgb=(68,87,233) expected=(113,117,254) +/- 3 FAIL
+Error: Geometry smoke: world normal differs from the world-space edge cross product
+exit=1
+
+[geometry-recheck]
+scene=geometry
+smoke passed: 5 drawn frames
+exit=0
+
+RELEASE
+Executable SHA-256 7ba3abe180729e78b090dfb6c3bf2f4012a5a33c805f891d4820c14686024ac7
+[triangle]
+smoke background rgb=(9,12,19) expected=(9,12,19) tolerance=6 PASS
+smoke red rgb=(205,54,63) expected dominant >=140 and >= each other channel + 50 PASS
+smoke green rgb=(54,195,86) expected dominant >=140 and >= each other channel + 50 PASS
+smoke blue rgb=(58,102,210) expected dominant >=140 and >= each other channel + 50 PASS
+smoke passed: 5 drawn frames
+exit=0
+
+[geometry-default]
+GL diagnostics=glGetError
+OS=macOS build=Release
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+VSync=interval 1 requested
+window=1200x700 framebuffer=2400x1400
+depthBits=32 framebufferSRGB=disabled
+scene=geometry
+fixture framebuffer=default read=GL_BACK sRGB=off
+unlit order=far,near
+overlap pixel=(1368,756) rgb=(217,51,26) expected=(217,51,26) +/- 3 PASS
+far only pixel=(1848,741) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+near attachment pixel=(1368,756) depth=0.740741 expected=0.740741 +/- 0.0002 PASS
+far attachment pixel=(1848,741) depth=0.952381 expected=0.952381 +/- 0.0002 PASS
+unlit order=near,far
+overlap pixel=(1368,756) rgb=(217,51,26) expected=(217,51,26) +/- 3 PASS
+far only pixel=(1848,741) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+near attachment pixel=(1368,756) depth=0.740741 expected=0.740741 +/- 0.0002 PASS
+far attachment pixel=(1848,741) depth=0.952381 expected=0.952381 +/- 0.0002 PASS
+linear near pixel=(1368,756) rgb=(36,36,36) expected=(36,36,36) +/- 3 PASS
+linear far pixel=(1848,741) rgb=(109,109,109) expected=(109,109,109) +/- 3 PASS
+negative depth-off (expect FAIL) pixel=(1368,756) rgb=(26,89,217) expected=(217,51,26) +/- 3 FAIL
+negative depth-off last submitted pixel=(1368,756) rgb=(26,89,217) expected=(26,89,217) +/- 3 PASS
+world normal pixel=(1200,700) rgb=(113,117,254) expected=(113,117,254) +/- 3 PASS
+negative model normal (expect FAIL) pixel=(1200,700) rgb=(68,87,233) expected=(113,117,254) +/- 3 FAIL
+negative direct-model result pixel=(1200,700) rgb=(68,87,233) expected=(68,87,233) +/- 3 PASS
+interpolated world normal pixel=(1200,700) rgb=(128,128,255) expected=(128,128,255) +/- 3 PASS
+smoke passed: 5 drawn frames
+exit=0
+
+[bad-compile]
+ERROR: 0:11: Use of undeclared identifier 'undefined_test_color'
+ERROR: 0:13: Use of undeclared identifier 'color'
+ERROR: 0:16: Use of undeclared identifier 'color'
+ERROR: 0:18: Use of undeclared identifier 'color'
+exit=1
+
+[bad-link]
+ERROR: Input of fragment shader 'eyeDepth' differs in type/qualifiers to that written by vertex shader
+ERROR: Input of fragment shader 'eyeDepth' not written by vertex shader
+ERROR: Input of fragment shader 'worldNormal' not written by vertex shader
+exit=1
+
+[wrong-depth]
+overlap pixel=(1368,756) rgb=(26,89,217) expected=(217,51,26) +/- 3 FAIL
+Error: Geometry smoke: near surface did not win overlap
+exit=1
+
+[wrong-normal]
+world normal pixel=(1200,700) rgb=(68,87,233) expected=(113,117,254) +/- 3 FAIL
+Error: Geometry smoke: world normal differs from the world-space edge cross product
+exit=1
+
+[geometry-recheck]
+scene=geometry
+smoke passed: 5 drawn frames
+exit=0
+
+[GL object lifetimes and uniform destinations / local auxiliary harness]
+device=Apple M5 Pro GL=4.1 Metal - 90.5
+Buffer old=1 moved=2 copy-disabled / move-ctor / move-assign / self-move / final deletion PASS
+VAO old=1 moved=2 copy-disabled / move-ctor / move-assign / self-move / final deletion PASS
+ShaderProgram old=1 moved=2 copy-disabled / move-ctor / move-assign / self-move / final deletion PASS
+B stays bound; A.uMode=1 B.uMode=2 PASS
+Wrong-owner rejection / optimized-out optional location -1 / required-missing rejection PASS
+
+[early window close / Debug smoke, requested 10000 frames]
+exit=window-close
+Error: Window closed before smoke verification completed
