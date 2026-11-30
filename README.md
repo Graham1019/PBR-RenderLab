@@ -2,7 +2,7 @@
 
 C++20 / OpenGL 4.1 Core 直接光照实验。用同一套 Cook–Torrance 材质着色器观察 25 个参数已知的球体和真实 glTF 模型。线性光照写入浮点附件，再经过曝光、Reinhard 和分段 sRGB 转换显示。
 
-![固定相机下的材质球阵列，粗糙度向右增加，金属度向上增加](docs/validation/M3-gallery.jpg)
+![固定相机下的材质球阵列，粗糙度向右增加，金属度向上增加](docs/validation/M3-panel.jpg)
 
 ## 在 macOS 上运行
 
