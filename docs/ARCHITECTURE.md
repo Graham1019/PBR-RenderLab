@@ -2,7 +2,9 @@
 
 默认的 `--scene geometry` 在一块 10 m 见方的地面上绘制一个立方体、一个球和一个倾斜椭球。球和椭球共用一份索引网格，各自提供模型矩阵与颜色。可从同一视角检查轮廓和遮挡、表面朝向、观察空间深度。[演示场景](../src/demo_scene.cpp)
 
-`--scene assets` 打开 WaterBottle。加载器在 CPU 上解析选定的 glTF 场景，随后上传网格和纹理，在相同的轨道相机与窗口框架中显示八种材质输入视图。
+`--scene assets` 打开 WaterBottle。加载器在 CPU 上解析选定的 glTF 场景，随后上传网格和纹理，在相同的轨道相机与窗口框架中显示八种材质输入视图或 Lit、Direct Diffuse、Direct Specular、F0。
+
+`--scene pbr` 从固定正面相机显示 25 个球，也可切换单球编辑底色、金属度与感知粗糙度。[展厅](../src/pbr_scene.cpp)
 
 ## 一、哪些模块构成场景
 
@@ -15,7 +17,9 @@
 | 应用与窗口 | 选择场景和资源目录，创建并绑定 GLFW context，加载 GLAD，查询设备和实际 depth attachment，处理输入和帧循环，绘制 ImGui 诊断面板。[cli.cpp](../src/cli.cpp) · [renderer.cpp](../src/renderer.cpp) |
 | CPU 资产导入 | `importAsset` 用 cgltf 解析容器、buffer 和 accessor，将选定场景转换为项目自有的 node、mesh、primitive、material 和 image 数组。图片由 stb_image 在内存中解码，缺失切线的法线贴图 primitive 由 MikkTSpace 逐角生成并在需要时拆点。[CPU 数据类型](../src/asset.hpp) · [导入](../src/asset.cpp) · [解码](../src/asset_image.cpp) · [切线](../src/asset_tangents.cpp) |
 | 材质与 GPU 上传 | `AssetGpu` 按 primitive 上传 Mesh。五种材质纹理槽绑定到纹理单元 0–4。Base Color 和 Emissive 使用 sRGB 格式，其他槽使用线性格式。片段 Shader 采样材质并根据视图选择输出。[GPU 上传](../src/asset_gpu.cpp) · [材质片段 Shader](../assets/shaders/material.frag) |
-| 资产展示 | `AssetScene` 持有模型、材质视图与轨道相机。加载后将每个 mesh 的局部包围盒八角点乘各节点世界矩阵，合并得到当前场景的世界包围盒，按包围球半径、垂直 FOV 和纵横比设定起始距离及裁剪面。[资产场景](../src/asset_scene.cpp) · [相机](../src/scene_math.cpp) |
+| 资产展示 | `AssetScene` 持有模型、材质视图与轨道相机。导入阶段用 double 合并变换后的世界包围盒，验证 GPU 坐标和相机精度。场景按包围球半径、垂直 FOV 和纵横比设定起始距离及裁剪面。[资产场景](../src/asset_scene.cpp) · [相机](../src/scene_math.cpp) |
+| PBR 展厅与光源 | `PbrScene` 用同一份球网格按行列改变材质因子和模型矩阵，`MaterialProgram` 同时服务于球阵列和导入模型。两种场景都持有一组按各自尺度建立的世界空间灯光。[展厅](../src/pbr_scene.cpp) · [灯光](../src/lighting.cpp) · [材质模型](PBR_MODEL.md) |
+| HDR 与显示 | `HdrTarget` 提供浮点颜色及深度附件。`Presenter` 使用全屏三角形将 HDR 转为最终窗口 RGB。[实现](../src/hdr.cpp) · [数据域及 GL 状态](HDR_PIPELINE.md) |
 
 ### 几何布局
 
@@ -55,7 +59,7 @@ M1 的 Euler `Transform` 用于程序化场景。glTF node 直接保存 TRS 构�
 | Linear Depth | 顶点产生眼空间深度 `d = −viewPosition.z`，片段将透视正确插值后的 `d` 映射为 `clamp((d − 1 m) / 14 m, 0, 1)`。1 m 为黑，15 m 为白。该灰度写入颜色缓冲。 |
 | Depth attachment | 光栅化和深度测试使用窗口深度。对透视 near=n、far=f 和眼空间距离 d，其值为 `f/(f−n) − f×n/((f−n)×d)`。Smoke 通过 `glReadPixels(GL_DEPTH_COMPONENT, GL_FLOAT)` 直接读回。 |
 
-诊断绘制关闭 framebuffer sRGB 转换，颜色和法线编码直接进入窗口颜色缓冲。HDR、曝光和输出色彩管理安排在后续阶段。[顶点 Shader](../assets/shaders/geometry.vert) · [片段 Shader](../assets/shaders/geometry.frag)
+诊断绘制关闭 framebuffer sRGB 转换，颜色和法线编码直接进入窗口颜色缓冲。场景直接光照使用独立 HDR 路径。[顶点 Shader](../assets/shaders/geometry.vert) · [片段 Shader](../assets/shaders/geometry.frag)
 
 ## 二、一帧在哪里执行
 
@@ -65,7 +69,7 @@ M1 的 Euler `Transform` 用于程序化场景。glTF node 直接保存 TRS 构�
 4. `beginSceneFrame` 设置视口、深度写入、比较函数、正面绕序和剔除状态，清除颜色及深度。随后 `DemoScene::draw` 计算各物体的矩阵并调用 `GeometryProgram::draw`。Program 上传 uniform 后绑定，Mesh 绑定 VAO 并发出 `glDrawElements(GL_TRIANGLES, …, GL_UNSIGNED_INT, …)`。
 5. 普通帧在三维绘制之后提交 ImGui，然后检查 GL 错误并交换缓冲。Smoke 的最后一帧跳过面板，在交换前执行采样。窗口提前关闭将使 smoke 失败。逐帧 GL 错误检查服务于本阶段画面诊断。[帧循环](../src/renderer.cpp) · [绘制入口](../src/demo_scene.cpp)
 
-资产场景的同一帧由 `AssetScene::draw` 提供相机 View/Projection，并将当前视图、法线贴图开关传给 `AssetGpu::draw`。后者按节点实例设置 Model、normal matrix，再逐 primitive 绑定该材质可用的纹理与因子，提交索引绘制。Base Color 与 Emissive 预览在片段末尾执行一次显示编码，其他数据视图直接输出约定的数值。这一通路目前显示材质输入，直接光照与 HDR 输出属于 M3 计划。[每帧的调用点](../src/renderer.cpp) · [材质绘制](../src/asset_gpu.cpp) · [显示转换](../assets/shaders/material.frag)
+资产场景的同一帧由 `AssetScene::draw` 提供相机 View/Projection，并将眼睛的世界位置、灯光、当前视图和法线贴图开关传给 `AssetGpu::draw`。后者按节点实例设置 Model、normal matrix，再逐 primitive 绑定该材质可用的纹理与因子，提交索引绘制。Base Color 与 Emissive 预览在片段末尾执行一次显示编码，其他数据视图直接输出约定的数值。Lit、Direct Diffuse、Direct Specular 先由 `HdrTarget::begin` 绑定完整浮点 FBO 和深度状态。场景绘制结束后 `Presenter::draw` 绑定默认后缓冲、关闭 framebuffer sRGB，按 EV、Reinhard（或 Clamp 对照）和分段 sRGB 的顺序处理。ImGui 在显示 Pass 之后合成。[每帧的调用点](../src/renderer.cpp) · [材质绘制](../src/asset_gpu.cpp) · [显示转换](../assets/shaders/material.frag)
 
 ## 三、谁持有资源，何时销毁
 
@@ -75,7 +79,9 @@ M1 的 Euler `Transform` 用于程序化场景。glTF node 直接保存 TRS 构�
 
 程序化几何的临时 `MeshData` 在上传完成后即可销毁。每个 Mesh 的 VAO 保存顶点属性与索引缓冲绑定，两个 Buffer 分别持有顶点和索引。Scene 在 context 成为 current 后构造。退出帧循环时，先关闭 ImGui 的 OpenGL/GLFW 后端并销毁 ImGui context，再销毁场景的 VAO、缓冲和 program。最后销毁 GLFW 窗口及其 context、终止 GLFW。部分构造失败也遵循已构造成员逆序销毁的规则。[GPU 实现](../src/gpu.cpp) · [窗口作用域](../src/renderer.cpp)
 
-`AssetScene::Model` 持有 `AssetData` 和 `AssetGpu`。CPU 侧仅保留项目自有的数组、字符串、矩阵和下标。图片解码缓冲通过 `stbi_image_free` 释放。GPU 侧同一 mesh 的多个节点共用顶点/索引缓冲与 VAO，场景内用图像身份、颜色语义、min/mag filter、wrapS/T 共同判定能否复用 `Texture2D`。WaterBottle 的 AO 和 Metallic-Roughness 共用其 ORM 图与采样器。用户切换模型时，先构造新模型并完成取景，然后替换场景所有者，失败会保留上一个模型和相机。四类独占 GL 对象均先于 context 销毁。[场景所有者](../src/asset_scene.hpp) · [Texture2D 与上传路径](../src/asset_gpu.cpp)
+`AssetScene::Model` 持有 `AssetData` 和 `AssetGpu`。CPU 侧仅保留项目自有的数组、字符串、矩阵和下标。图片解码缓冲通过 `stbi_image_free` 释放。GPU 侧同一 mesh 的多个节点共用顶点/索引缓冲与 VAO，场景内用图像身份、颜色语义、min/mag filter、wrapS/T 共同判定能否复用 `Texture2D`。WaterBottle 的 AO 和 Metallic-Roughness 共用其 ORM 图与采样器。用户切换模型时，先构造新模型并完成取景，然后替换场景所有者，失败会保留上一个模型和相机。所有场景 GL 对象先于 context 销毁。[场景所有者](../src/asset_scene.hpp) · [Texture2D 与上传路径](../src/asset_gpu.cpp)
+
+PbrScene 持有一份已上传的 Mesh、材质程序、相机、灯光、单球材质及行列选择。每帧根据选择提交 1 或 25 次索引绘制。`drawFrames` 持有 HDR 目标与显示程序，移动目标时 FBO、颜色纹理、深度 renderbuffer 的所有权一起转移。同尺寸同格式复用，重分配时先验证新附件，完成后替换。不可绘制时释放目标并等待窗口事件。场景和 HDR 资源都在 GLFW 窗口作用域内释放。[球网格与材质数据](../src/pbr_scene.hpp) · [HDR 所有权](../src/hdr.cpp) · [帧循环](../src/renderer.cpp)
 
 ## 四、怎样验证
 
@@ -88,3 +94,5 @@ M0 回归通过 `--scene triangle` 加载三顶点的彩色三角形。Triangle 
 M2 的无窗口测试读取确定性 glTF/GLB、WaterBottle 和临时输入变体，对照已知节点、索引、像素和材质，并检查错误输入的诊断。真实窗口在 `AssetScene::draw` 后先读取当前展示场景的真实深度样本。指定随附的 `diagnostic.glb` 与 Base Color 时，使用正常取景相机投影六个预先写定的世界位置，直接检查四象限、第二材质和缩小的节点实例。随后使用固定矩阵进一步检查 sRGB/Linear、因子和 UV/TBN。全部采样发生在交换默认后缓冲之前。[CPU 资产回归](../tests/asset_tests.cpp) · [展示画面验证](../src/asset_scene.cpp) · [GPU 材质回归](../src/asset_smoke.cpp)
 
 M1-R3 已修正。geometry 与 material 两条路径均将逆转置变换后的法线直接传给光栅器，在片段内归一化。将同一份 `varying.gltf` 放在非均匀缩放与变化顶点法线下，两条着色路径的中心实测均为 RGB (163,128,250)。分别把顶点阶段的过早归一化注回临时 geometry 和 material shader 时，对应像素断言必须拒绝。M1-R1 的对象移动、uniform 所属及寿命、部分场景上传失败后的释放由仓库中的实机探针覆盖，M1-R2 对常规展示路径的验证要求由上述资产场景六个像素点覆盖。[着色器负例驱动](../tests/run_gpu_checks.py) · [所有权探针](../src/ownership_smoke.cpp) · [设备与完整验证记录](validation/M2.md)
+
+M3 的双精度参考用投影斜率分布和独立的 Smith 遮蔽表达式验证已知值、非对称角度、掠射与强度边界。GPU 夹具从生产材质程序的 HDR 附件读回 GL_FLOAT，分开检查漫反射、镜面、F0 和合成值，再从默认后缓冲读回 8 位显示结果。驱动故意改动临时 Shader 中的 BRDF、点源衰减、HDR 或显示编码，要求命中相应的像素断言。资源探针检查附件状态、尺寸切换、移动和失败回收。固定展厅与 WaterBottle 的普通场景在交换之前采样，人工验收单独记录。[双精度参考](../src/brdf_reference.hpp) · [GPU 数值读回](../src/pbr_smoke.cpp) · [HDR 资源探针](../src/hdr_smoke.cpp) · [故障驱动](../tests/run_pbr_checks.py) · [M3 验证](validation/M3.md)
