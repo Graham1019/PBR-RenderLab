@@ -3,6 +3,7 @@
 #include "asset_gpu.hpp"
 #include "hdr.hpp"
 #include "temporal_frame.hpp"
+#include "temporal_resolver.hpp"
 
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
@@ -68,10 +69,12 @@ Pixel readPixel(const HdrTarget& target, int x, int y) {
 struct Probe {
     HdrTarget target;
     MaterialProgram material;
+    const char* stage;
     int assertions{};
 
-    explicit Probe(const std::filesystem::path& assets) : material(assets / "shaders") {
-        target.resize(side, side, GL_RGBA32F, true);
+    explicit Probe(const std::filesystem::path& assets, bool history = false)
+        : material(assets / "shaders"), stage(history ? "T2" : "T1") {
+        target.resize(side, side, GL_RGBA32F, true, history);
     }
 
     void draw(const Mesh& mesh, TemporalFrame& frame, const State& state, bool reset) {
@@ -96,10 +99,10 @@ struct Probe {
 
     void expect(const char* label, double observed, double reference, double tolerance = .00003) {
         ++assertions;
-        std::cout << "T1 " << label << " measured=" << std::setprecision(9) << observed
+        std::cout << stage << ' ' << label << " measured=" << std::setprecision(9) << observed
                   << " expected=" << reference << " abs=" << tolerance << '\n';
         if (!std::isfinite(observed) || std::abs(observed - reference) > tolerance)
-            throw std::runtime_error(std::string("T1 motion assertion: ") + label);
+            throw std::runtime_error(std::string(stage) + " motion assertion: " + label);
     }
 };
 
@@ -177,6 +180,104 @@ void verifyTemporalMotion(const std::filesystem::path& assets) {
     probe.expect("background raw depth", background.currentDepth, 0);
 
     std::cout << "T1 numerical motion assertions=" << probe.assertions << std::endl;
+}
+
+namespace {
+struct Resolved {
+    std::array<float,4> color{};
+    GLubyte reason{};
+};
+
+Resolved resolvedPixel(const HdrTarget& target, int x = center, int y = center) {
+    Resolved value;
+    target.bindResolve();
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_FLOAT, value.color.data());
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    glReadPixels(x, y, 1, 1, GL_RED, GL_UNSIGNED_BYTE, &value.reason);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    return value;
+}
+
+void clearRadiance(std::array<float,4> radiance) {
+    glClearBufferfv(GL_COLOR, 0, radiance.data());
+}
+
+// Fill only color in the raw image. Geometry validity, velocity and depth remain
+// the actual FBO results of rasterizing the sheet with MaterialProgram.
+void writeRadianceRamp(const HdrTarget& target, glm::vec2 jitterPx) {
+    std::array<float,side*side> image{};
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x)
+            image[y * side + x] = 24.f + .25f * (x - center - jitterPx.x)
+                                       + .5f * (y - center - jitterPx.y);
+    glBindTexture(GL_TEXTURE_2D, target.color());
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, side, side, GL_RED, GL_FLOAT, image.data());
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+} // namespace
+
+void verifyTemporalResolve(const std::filesystem::path& assets) {
+    Probe probe(assets, true);
+    TemporalResolver resolver(assets / "shaders");
+    const auto slope = sheet(true);
+    const auto plane = sheet(false);
+
+    // At this triangle's center 1/d = 1/4 - (ndc.x + ndc.y)/4.
+    // A displaced triangle changes the depth seen by this *fixed* raw pixel.
+    for (const auto& j : {glm::vec2{.375f,0}, glm::vec2{0,-.25f}}) {
+        State state;
+        state.jitter = j / float(side);
+        const auto raw = probe.pair(slope, {}, state);
+        const double measured = (1. / raw.currentDepth - .25) * 2 * side;
+        probe.expect(j.x ? "raster jitter X pixels" : "raster jitter Y pixels", measured, j.x+j.y, .009);
+        probe.expect("jitter static x UV", raw.motion[0], 0);
+        probe.expect("jitter static y UV", raw.motion[1], 0);
+        probe.expect("jittered geometry valid", raw.motion[3], 1);
+    }
+
+    TemporalFrame frame;
+    auto resolve = [&](float weight) {
+        resolver.draw(probe.target, frame, weight, false);
+        const auto pixel = resolvedPixel(probe.target);
+        probe.target.commitHistory();
+        frame.commit();
+        return pixel;
+    };
+
+    State state;
+    for (auto jitter : {glm::vec2{0,-1.f/6}, glm::vec2{-.25f,1.f/6}}) {
+        state.jitter = jitter / float(side);
+        probe.draw(plane, frame, state, true);
+        writeRadianceRamp(probe.target, jitter);
+        const auto pixel = resolve(.75f);
+        probe.expect("canonical center on phase-shifted radiance ramp", pixel.color[0], 24., .0002);
+        probe.expect("ramp reset reason", pixel.reason, 1);
+    }
+
+    state = {};
+    probe.draw(plane, frame, state, true);
+    clearRadiance({100000,5,4,1});
+    const auto first = resolve(.75f);
+    probe.expect("first RGBA32F peak", first.color[0], 100000, .02);
+    probe.expect("first current", first.color[1], 5);
+    probe.expect("first reason", first.reason, 1);
+
+    probe.draw(plane, frame, state, false);
+    clearRadiance({100000,9,4,1});
+    const auto mixed = resolve(.75f);
+    probe.expect("history linear HDR peak", mixed.color[0], 100000, .02);
+    probe.expect("color impulse with 75 percent history", mixed.color[1], 6);
+    probe.expect("constant range", mixed.color[2], 4);
+    probe.expect("accepted reason", mixed.reason, 0);
+
+    probe.draw(plane, frame, state, true);
+    clearRadiance({7,2,4,1});
+    const auto reset = resolve(.75f);
+    probe.expect("reset removes old high HDR", reset.color[0], 7);
+    probe.expect("reset current only", reset.color[1], 2);
+    probe.expect("reset reason", reset.reason, 1);
+    std::cout << "T2 numerical resolve assertions=" << probe.assertions << std::endl;
 }
 
 } // namespace renderlab

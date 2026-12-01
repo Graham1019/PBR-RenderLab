@@ -1,5 +1,6 @@
 #include "renderer.hpp"
 #include "temporal_frame.hpp"
+#include "temporal_resolver.hpp"
 #include "temporal_smoke.hpp"
 #include "asset_scene.hpp"
 #include "asset_smoke.hpp"
@@ -381,6 +382,12 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     if (!options.benchmark) panel.emplace(window);
     TemporalFrame frame;
     TemporalView temporalView = options.temporalView;
+    std::optional<TemporalResolver> resolver;
+    AaMode aa = options.aa;
+    unsigned age = 0;
+    const char* resetReason = "startup";
+    float historyWeight = .88f;
+    std::size_t revision = 0;
     bool motionValid = false;
     bool paused = options.still;
     bool track = options.cameraTrack;
@@ -409,6 +416,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (size.fbWidth <= 0 || size.fbHeight <= 0 || glfwGetWindowAttrib(window, GLFW_ICONIFIED)) {
             hdr.resize(0, 0);
             motionValid = false;
+            age = 0;
+            resetReason = "drawable restored";
             previousFrame.reset();
             dragging = false;
             if (options.smoke && now - lastDrawableTime > std::chrono::seconds(10)) {
@@ -428,8 +437,16 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         const bool sampleThisFrame = options.smoke && smokeFrames == options.frames - 1;
         if (sampleThisFrame && options.receiverPose)
             setReceiverPose(*gallery, *options.receiverPose, static_cast<float>(size.fbWidth) / size.fbHeight);
+        const auto previousAa = aa;
+        const auto previousPreview = temporalView;
+        const auto previousWeight = historyWeight;
+        const auto previousIbl = ibl;
+        const auto previousShadow = shadow;
+        bool cameraCut = false;
         if (panel && !sampleThisFrame) {
             panel->begin();
+            cameraCut = !ImGui::GetIO().WantCaptureKeyboard && glfwGetWindowAttrib(window, GLFW_FOCUSED) &&
+                ImGui::IsKeyPressed(ImGuiKey_R, false);
             if (geometry) handleCamera(window, geometry->camera, dragging);
             if (asset) handleCamera(window, asset->camera, dragging);
             if (gallery) handleCamera(window, gallery->camera, dragging);
@@ -439,6 +456,14 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (panel && !sampleThisFrame && (asset || gallery)) {
             ImGui::SetNextWindowPos(ImVec2(424, 12), ImGuiCond_Once);
             if (ImGui::Begin("Temporal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                int selectedAA = static_cast<int>(aa);
+                if (ImGui::Combo("Antialiasing", &selectedAA, "Off\0Jitter only\0TAA\0"))
+                    aa = static_cast<AaMode>(selectedAA);
+                if (aa == AaMode::Taa) {
+                    ImGui::SliderFloat("History weight", &historyWeight, 0.f, .98f);
+                    ImGui::Text("History %u frames, phase %u/8", age, age % 8 + 1);
+                    ImGui::Text("Last reset: %s", resetReason);
+                }
                 int preview = static_cast<int>(temporalView);
                 if (ImGui::Combo("Preview", &preview, "Color\0Velocity (8 px)\0Validity\0"))
                     temporalView = static_cast<TemporalView>(preview);
@@ -466,12 +491,37 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         else if (benchmark && sample >= options.samples) benchmark->poll();
         const MaterialView mode = gallery ? gallery->view() : asset ? asset->view() : MaterialView::BaseColor;
         const bool lighting = usesLightingPass(mode);
-        const bool motion = mode == MaterialView::Lit && !shadow.preview &&
-            (options.scene == Scene::Temporal || temporalView != TemporalView::Color);
-        const bool reset = !motionValid || hdr.width() != size.fbWidth || hdr.height() != size.fbHeight;
+        const bool temporalLit = mode == MaterialView::Lit && !shadow.preview;
+        const bool resolve = temporalLit && aa == AaMode::Taa;
+        const bool motion = temporalLit && (aa != AaMode::Off || temporalView != TemporalView::Color);
+        const auto currentRevision = gallery ? gallery->revision() : asset ? asset->revision() : 0;
+        const auto format = lighting && (ibl.environment || (gallery ? gallery->lights : asset->lights).needsFloat32())
+            ? GL_RGBA32F : GL_RGBA16F;
+        const bool newTargets = lighting && (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight ||
+            hdr.format() != GLenum(format) || bool(hdr.motion()) != motion || hdr.hasHistory() != resolve);
+        const char* invalidate = nullptr;
+        if (previousAa != aa || previousPreview != temporalView) invalidate = "AA / diagnostic view";
+        else if (cameraCut) invalidate = "camera cut";
+        else if (currentRevision != revision) invalidate = "scene controls or camera reset";
+        else if (!(previousIbl == ibl) || !(previousShadow == shadow)) invalidate = "lighting / shadow settings";
+        else if (previousWeight != historyWeight) invalidate = "resolve parameters";
+        else if (newTargets) invalidate = "drawable / attachment layout";
+        else if (motion != motionValid) invalidate = "Lit path";
+        if (invalidate) {
+            resetReason = invalidate;
+            age = 0;
+        }
+        revision = currentRevision;
+        glm::vec2 jitterUV(0);
         if (motion) {
+            if (aa != AaMode::Off) {
+                constexpr std::array<float,8> x{0,-.25f,.25f,-.375f,.125f,-.125f,.375f,-.4375f};
+                constexpr std::array<float,8> y{-1.f/6,1.f/6,-7.f/18,-1.f/18,5.f/18,-5.f/18,1.f/18,7.f/18};
+                const auto k = age % 8;
+                jitterUV = {x[k] / size.fbWidth, y[k] / size.fbHeight};
+            }
             const auto& cam = gallery ? gallery->camera : asset->camera;
-            frame.begin(cam.view(), cam.projection(size.fbWidth, size.fbHeight), glm::vec2(0), reset);
+            frame.begin(cam.view(), cam.projection(size.fbWidth, size.fbHeight), jitterUV, age == 0);
         }
         if (lighting) {
             const auto& lights = gallery ? gallery->lights : asset->lights;
@@ -483,9 +533,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 if (gallery) gallery->drawDepth(*shadowMap);
                 else asset->drawDepth(*shadowMap);
             }
-            const auto format = ibl.environment || lights.needsFloat32() ? GL_RGBA32F : GL_RGBA16F;
-            if (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight || hdr.format() != GLenum(format) || bool(hdr.motion()) != motion) {
-                hdr.resize(size.fbWidth, size.fbHeight, format, motion);
+            if (newTargets) {
+                hdr.resize(size.fbWidth, size.fbHeight, format, motion, resolve);
                 std::cout << "HDR " << hdr.width() << 'x' << hdr.height()
                           << (hdr.format() == GL_RGBA16F ? " RGBA16F" : " RGBA32F")
                           << " depthBits=" << hdr.depthBits() << std::endl;
@@ -494,7 +543,12 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             if (background && ibl.background && mode == MaterialView::Lit) {
                 const auto& camera = gallery ? gallery->camera : asset->camera;
                 glDrawBuffer(GL_COLOR_ATTACHMENT0);
-                background->draw(ibl, camera.view(), camera.projection(size.fbWidth, size.fbHeight));
+                auto projection = camera.projection(size.fbWidth, size.fbHeight);
+                for (int c = 0; c < 4; ++c) {
+                    projection[c][0] += 2 * jitterUV.x * projection[c][3];
+                    projection[c][1] += 2 * jitterUV.y * projection[c][3];
+                }
+                background->draw(ibl, camera.view(), projection);
                 hdr.enableSceneOutputs();
             }
         } else beginSceneFrame(size);
@@ -502,15 +556,23 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         else if (asset) asset->draw(size.fbWidth, size.fbHeight, ibl, shadow, motion ? &frame : nullptr);
         else if (gallery) gallery->draw(size.fbWidth, size.fbHeight, ibl, shadow, motion ? &frame : nullptr);
         else triangle->draw();
+        if (resolve) {
+            if (!resolver) resolver.emplace(assets / "shaders");
+            resolver->draw(hdr, frame, historyWeight, false);
+        }
         if (motion && temporalView != TemporalView::Color)
             presenter->drawMotion(hdr, temporalView == TemporalView::Validity);
+        else if (resolve) presenter->drawColor(hdr.resolvedColor(), size.fbWidth, size.fbHeight, ev, clampMode);
         else if (lighting) presenter->draw(hdr, size.fbWidth, size.fbHeight, ev, clampMode);
         if (lighting && shadow.preview) shadowMap->preview(size.fbWidth, size.fbHeight);
         if (measuring) benchmark->end();
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
             if (lighting && !shadowMap) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
-            if (options.scene == Scene::Temporal) verifyTemporalMotion(assets);
+            if (options.scene == Scene::Temporal) {
+                verifyTemporalMotion(assets);
+                verifyTemporalResolve(assets);
+            }
             else if (options.receiverPose) verifyReceiverPixel(*gallery, hdr, *options.receiverPose);
             else if (shadowMap) verifyShadow(assets);
             else if (environment) verifyIbl(assets, *environment);
@@ -530,7 +592,11 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         }
         if (!benchmark) checkGl("Rendering frame");
         glfwSwapBuffers(window);
-        if (motion) frame.commit();
+        if (resolve) hdr.commitHistory();
+        if (motion) {
+            frame.commit();
+            ++age;
+        }
         motionValid = motion;
         if (++rendered == options.runFrames) return;
         if (benchmark) {

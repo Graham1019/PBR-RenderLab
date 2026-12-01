@@ -34,7 +34,7 @@ def main():
         directory = Path(temp).resolve()
         assets = directory / "assets"
         shutil.copytree(exe.parent / "assets", assets)
-        run(exe, assets, directory, output, "motion", 0, ["T1 numerical motion assertions=", "smoke passed:"])
+        run(exe, assets, directory, output, "motion", 0, ["T1 numerical motion assertions=", "T2 numerical resolve assertions=", "smoke passed:"])
         shader = assets / "shaders/material.frag"
         original = shader.read_text(encoding="utf-8")
         before = "0.5 * (currentNdc.xy - previousNdc.xy)"

@@ -12,7 +12,7 @@ endfunction()
 
 renderlab_install_assets(shaders
     triangle.vert triangle.frag geometry.vert geometry.frag material.vert material.frag
-    present.vert present.frag motion_view.frag ibl_bake.vert ibl_bake.frag environment_background.frag
+    present.vert present.frag motion_view.frag temporal_resolve.frag ibl_bake.vert ibl_bake.frag environment_background.frag
     shadow_depth.vert shadow_depth.frag shadow_preview.frag)
 renderlab_install_assets(models/WaterBottle WaterBottle.glb CC0-1.0.txt Upstream-README.md)
 renderlab_install_assets(models/diagnostic diagnostic.gltf diagnostic.bin diagnostic.glb

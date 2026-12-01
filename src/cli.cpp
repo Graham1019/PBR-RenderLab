@@ -61,7 +61,7 @@ int parseCount(const fs::path& argument, std::string_view flag) {
 
 Options parseOptions(std::span<const fs::path> args) {
     Options options;
-    bool hasFrames = false;
+    bool hasFrames = false, hasAA = false;
     bool hasScene = false;
     bool hasExposure = false;
     bool hasWarmup = false, hasSamples = false;
@@ -88,6 +88,17 @@ Options parseOptions(std::span<const fs::path> args) {
             if (count > 100000) throw std::invalid_argument(flag + " exceeds 100000 frames");
             (flag == "--warmup" ? options.warmup : options.samples) = count;
             seen = true;
+        } else if (flag == "--taa" || flag == "--aa") {
+            if (hasAA) throw std::invalid_argument("Choose one AA mode");
+            hasAA = true;
+            if (flag == "--taa") options.aa = AaMode::Taa;
+            else {
+                if (++i == args.size()) throw std::invalid_argument("--aa needs off, jitter-only or taa");
+                const auto mode = utf8Text(args[i]);
+                if (mode == "taa") options.aa = AaMode::Taa;
+                else if (mode == "jitter-only") options.aa = AaMode::JitterOnly;
+                else if (mode != "off") throw std::invalid_argument("Unknown AA mode: " + mode);
+            }
         } else if (flag == "--motion-view") {
             if (++i == args.size()) throw std::invalid_argument("--motion-view needs velocity or validity");
             const auto key = utf8Text(args[i]);
@@ -185,7 +196,7 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
-    const bool customTimeline = options.still || options.cameraTrack || options.runFrames ||
+    const bool customTimeline = hasAA || options.still || options.cameraTrack || options.runFrames ||
         options.pixelWidth || options.temporalView != TemporalView::Color;
     if (customTimeline && (options.memoryCheck || options.benchmark || options.receiverPose))
         throw std::invalid_argument("Experiment and receiver fixtures use fixed settings");
@@ -214,7 +225,11 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("Shadow settings require --shadow");
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
     if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
+    if (!hasAA && options.scene == Scene::Temporal) options.aa = AaMode::Taa;
+    if (!hasScene && hasAA && !options.model && !options.view) options.scene = Scene::Pbr;
+    if (options.aa != AaMode::Off && !options.view) options.view = "lit";
     const bool materialScene = options.scene == Scene::Pbr || options.scene == Scene::Assets || options.scene == Scene::Temporal;
+    if (hasAA && !materialScene) throw std::invalid_argument("AA requires a material scene");
     if (options.temporalView != TemporalView::Color && !materialScene)
         throw std::invalid_argument("Motion diagnostics require a material scene");
     if ((options.still || options.cameraTrack) && options.scene != Scene::Temporal)

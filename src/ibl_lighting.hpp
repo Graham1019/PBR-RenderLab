@@ -8,6 +8,7 @@ class Environment;
 
 // The renderer owns the baked environment for the entire frame loop.
 struct IblSettings {
+    bool operator==(const IblSettings&) const = default;
     const Environment* environment{};
     bool direct = true;
     bool diffuse = true;

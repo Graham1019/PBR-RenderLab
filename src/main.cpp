@@ -24,6 +24,7 @@ int main(int argc, char* argv[]) {
             std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ibl] [--shadow] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
                          "       pbr_renderlab --help\n"
                          "  --scene NAME        geometry (default), triangle, assets, pbr or temporal\n"
+                         "  --taa / --aa MODE   off, jitter-only or taa (temporal defaults to taa)\n"
                          "  --motion-view MODE   velocity (pixels/frame) or validity in Lit material scenes\n"
                          "  --still / --camera-track  Pause the temporal simulation or enable its orbit path\n"
                          "  --extent WxH        Fixed drawable pixels for comparison captures\n"
