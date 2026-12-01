@@ -1,0 +1,11 @@
+T4 unclipped green measured=3.25 expected=3.25 abs=3e-05
+T4 unclipped blue measured=31 expected=31 abs=3e-05
+T4 clipped accepted measured=0 expected=0 abs=3e-05
+T4 strong HDR red retained measured=100000 expected=100000 abs=0.02
+T4 independent green lower bound measured=9.25 expected=9.25 abs=3e-05
+T4 independent blue upper bound measured=5.5 expected=5.5 abs=3e-05
+T4 edge accepted measured=0 expected=0 abs=3e-05
+T4 edge constant HDR above half measured=70000 expected=70000 abs=0.02
+T4 signed zero-range green measured=-0.25 expected=-0.25 abs=3e-05
+T4 zero-range blue measured=0.75 expected=0.75 abs=3e-05
+T4 numerical clip assertions=10

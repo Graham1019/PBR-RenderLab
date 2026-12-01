@@ -55,3 +55,5 @@ M7 最终修正自定义 RGBE 截断检测。M6 另已修正 M4 环境直接光�
 **T2** 从 T1 `9dcab29` 接续。8 相 Halton 移动栅格、静止表面的速度仍为零。颜色在 canonical 网格重建，独立 HDR 与 raw 深度各自双缓冲，整套 53/77 B/px，候选一次性交换。曝光位于 resolve 之后。Mac Debug 驱动在两相的线性斜坡均重建到 24，100000 HDR 经历史保持，输入 5→9 且历史占比 .75 时实际输出 6，显式 reset 后输出当前值 2。普通 PBR 和 WaterBottle Lit 两条路径各运行 8 帧；静态 temporal 的 off、jitter-only 和 taa 在 480×320 各运行 16 帧并从窗口保存 PPM。下一阶段把上一 raw 深度用于遮挡判断。[设备读回](validation/temporal/T2-readback.txt)
 
 **T3** 从 T2 `0f47c56` 接续。resolve 从同一个 raw 几何样本重投影旧 raw 深度，以 expected previous view depth 对照 nearest 深度。R8 记录首帧、背景、无效投影、深度不符、接受。试验相机前移时当前/上帧深度 4/5 m，像素接受；遮挡物移开时深度从 2 到 4 m，像素拒绝。禁用 depth、漏掉 jitter compensation 分别在对应 R8 数值断言失败。320×200 动态轨迹 24 帧，除首帧和切镜帧，所有帧有接受像素；第 2 帧接受 8055，深度拒绝 1317，第 13 帧切镜后 64000 个像素全用当前颜色。生产帧循环允许连续 FOV、轨道和滚轮变化。下一阶段测量邻域约束及独立空间参考。[读回和负例](validation/temporal/T3-readback.txt) · [拒绝原因图](validation/temporal/T3-rejection.png)
+
+**T4** 实测源码 `2ff73aede08008819f96d8408b8bfdab7618c180`。线性 RGB 3×3 约束、边缘边界、零范围和 HDR 常量通过实际附件检查。Apple M5 Pro 的 Debug 程序采集 8×32 帧；4×4 box 参考逐场景时刻独立渲染。斜边 MAE .08002→.05721，细栏 MAE .10037→.07232；细栏时域误差和尖锐高光误差上升。原始文件清单、命令和逐帧数据保留在工作树 build/t4/quality。下一阶段验证生命周期与独占分轮计时。[质量实验及真实对照图](validation/temporal/QUALITY.md)
