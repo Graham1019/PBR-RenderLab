@@ -8,7 +8,7 @@
 namespace renderlab {
 
 enum class ShadowFilter { Off, Hard, Pcf };
-enum class Scene { Geometry, Triangle, Assets, Pbr };
+enum class Scene { Geometry, Triangle, Assets, Pbr, Temporal };
 enum class ReceiverPose { Orbit, Zoom };
 
 struct Options {

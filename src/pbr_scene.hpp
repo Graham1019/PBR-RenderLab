@@ -14,13 +14,14 @@ void materialViewControls(MaterialView& view);
 class PbrScene {
 public:
     PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect,
-             bool shadowReceiver = false);
+             bool shadowReceiver = false, bool temporalDemo = false);
     void controls(float aspect);
     void setSingleSphere(bool single, float aspect);
     void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {}) const;
     void drawDepth(const ShadowMap& shadow) const;
-    glm::vec3 boundsLow() const { return layout().boundsLow(); }
-    glm::vec3 boundsHigh() const { return layout().boundsHigh(); }
+    glm::vec3 boundsLow() const;
+    glm::vec3 boundsHigh() const;
+    bool temporalDemo() const { return cube_.has_value(); }
     MaterialView view() const { return view_; }
 
     OrbitCamera camera;
@@ -33,6 +34,16 @@ private:
     MaterialProgram program_;
     Mesh sphere_;
     std::optional<Mesh> receiver_;
+    struct DemoInstance {
+        int id;
+        bool sphere;
+        Transform pose;
+        glm::vec3 base;
+        float metallic, roughness;
+    };
+    void makeTemporalInstances();
+    std::optional<Mesh> cube_;
+    std::vector<DemoInstance> instances_;
     MaterialView view_;
     bool single_ = false;
     glm::vec3 base_{.80f, .32f, .12f};

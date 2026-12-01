@@ -123,8 +123,9 @@ Options parseOptions(std::span<const fs::path> args) {
             if (scene == "geometry") options.scene = Scene::Geometry;
             else if (scene == "triangle") options.scene = Scene::Triangle;
             else if (scene == "assets") options.scene = Scene::Assets;
+            else if (scene == "temporal") options.scene = Scene::Temporal;
             else if (scene == "pbr") options.scene = Scene::Pbr;
-            else throw std::invalid_argument("--scene expects pbr, assets, geometry or triangle");
+            else throw std::invalid_argument("--scene expects temporal, pbr, assets, geometry or triangle");
             hasScene = true;
         } else if (flag == "--frames") {
             if (hasFrames || i + 1 == args.size()) {
@@ -186,7 +187,8 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("Shadow settings require --shadow");
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
     if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
-    if ((options.ibl || options.shadow) && options.scene != Scene::Pbr && options.scene != Scene::Assets)
+    const bool materialScene = options.scene == Scene::Pbr || options.scene == Scene::Assets || options.scene == Scene::Temporal;
+    if ((options.ibl || options.shadow) && !materialScene)
         throw std::invalid_argument("--ibl and --shadow require a material scene");
     if ((options.view == "ibl-diffuse" || options.view == "ibl-specular") && !options.ibl)
         throw std::invalid_argument("IBL component views require --ibl");
@@ -200,8 +202,8 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("--no-normal-map requires the assets scene");
     if (options.model && options.scene != Scene::Assets)
         throw std::invalid_argument("--model requires the assets scene");
-    if ((options.view || hasExposure) && options.scene != Scene::Assets && options.scene != Scene::Pbr)
-        throw std::invalid_argument("--view and --ev require the assets or pbr scene");
+    if ((options.view || hasExposure) && !materialScene)
+        throw std::invalid_argument("--view and --ev require a material scene");
     if (options.capture && !options.smoke)
         throw std::invalid_argument("--capture requires --smoke");
     if (options.receiverPose && (!options.smoke || options.scene != Scene::Pbr || !options.shadow ||

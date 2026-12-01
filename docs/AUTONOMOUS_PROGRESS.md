@@ -43,3 +43,9 @@ M6 正式实验 1440 个有效 GPU 区间，CPU 内存及切换预算另行验�
 M7 最终修正自定义 RGBE 截断检测。M6 另已修正 M4 环境直接光控件与灯光折叠面板重复的 ImGui ID；M4 的原始场景数据仍可独立复现。M3 的 BRDF、HDR 及边界公式继续使用。M2-R3 已测量并减少模型载入后的 CPU 驻留，受控预算覆盖切换重叠；M0-R3 已将逐帧错误检查、同步读回和计时运行分开。
 
 本地测试及运行包步骤完成，Windows 打包制品可查。托管 macOS arm64 曾发生 runner 容量不足；M4 初次作业未执行，随后的同源码证据 Head 已通过。以最终 Head 的 Checks 判定最终 CI。最终评审从 [M7 复核和安装证据](validation/M7.md)、[22 项人工回归](USER_REGRESSION.md) 进入。全部代码停在累计 Draft，用户保留 main 的合并决定。[累计 Draft 与最终登记](https://github.com/Graham1019/PBR-RenderLab/pull/5)
+
+## T0–T6 时域开发线（2026-12-02）
+
+本线从已经合并 #5 的 main `e2bcbaa852ac703f456ada0c71b596d4c489ee17` 建立。#5 head `9b63354b1119b0151906f29338e511f61ba654f7` 与该 main 树均为 `fbe28cfb69d70093776798d33257250e8e67b102`，接收板修复在两者历史中。原工作树干净且保留在前置分支。时域开发采用独立工作树、构建和资产目录。旧阶段人工项沿用原记录。
+
+**T0** 加入真实 HDR temporal 场景和双锁启动器。Mac Debug 基线 CTest 14/14。PBR+IBL+shadow、WaterBottle、orbit/zoom 接收板、resize/最小化/恢复、系统关闭共六个独立设备进程均成功。接收板两姿态各 9 条断言；WaterBottle 前景 390591 像素、HDR 峰值 8.86878。新场景另起一进程渲染 4 帧，实际窗口 1200×700、帧缓冲 2400×1400。Apple M5 Pro，macOS 26.7.3 (25G342)，Apple clang 21，CMake 4.4.3，OpenGL 4.1 Metal 90.5，GLSL 4.10。独立构建用 SHA-256 核对原归档后重新解压 GLFW、ImGui、GLM，版本见 DEPENDENCIES.md。未观测到零尺寸帧缓冲。CLI 入口 `--scene temporal`，照明和阴影共享 PbrScene 实例。后续门槛为真实非抖动运动向量的数值读回。[采样契约](TEMPORAL.md) · [T0 窗口截图（等比缩小）](validation/temporal/T0.jpg)

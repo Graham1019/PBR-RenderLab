@@ -23,7 +23,7 @@ int main(int argc, char* argv[]) {
         if (options.help) {
             std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ibl] [--shadow] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
                          "       pbr_renderlab --help\n"
-                         "  --scene NAME        geometry (default), triangle, assets or pbr\n"
+                         "  --scene NAME        geometry (default), triangle, assets, pbr or temporal\n"
                          "  --assets DIRECTORY  Runtime asset root (default: assets beside executable)\n"
                          "  --model PATH        Import a static glTF/GLB and select the assets scene\n"
                          "  --view MODE         Material view: lit, diffuse, specular, f0, base, metallic, roughness, ao, emissive, normal, mapped, uv\n"

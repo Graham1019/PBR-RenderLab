@@ -62,26 +62,69 @@ void materialViewControls(MaterialView& view) {
 }
 
 PbrScene::PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect,
-                   bool shadowReceiver)
+                   bool shadowReceiver, bool temporalDemo)
     : program_(assets / "shaders"), sphere_(makeSphere(PbrLayout::sphereRadius, 96, 64)),
       view_(initialView ? materialViewForKey(*initialView) : MaterialView::Lit) {
-    if (shadowReceiver) receiver_.emplace(makePlane(2.f));
+    if (temporalDemo) {
+        cube_.emplace(makeCube(1.f));
+        makeTemporalInstances();
+    } else if (shadowReceiver) receiver_.emplace(makePlane(2.f));
     resetLayout(aspect);
 }
 
+void PbrScene::makeTemporalInstances() {
+    // World-space centres in metres. IDs are part of the deterministic scene preset.
+    instances_ = {
+        {1, false, {{0, 0, -.82f}, {}, {7.4f, 4.0f, .12f}}, {.044f, .071f, .094f}, 0, .9f},
+        {2, false, {{-2.32f, .8f, -.63f}, {0, 0, -26}, {.65f, 1.92f, .12f}}, {.91f, .90f, .80f}, 0, .85f},
+        {3, false, {{0, .55f, .45f}, {}, {.68f, 1.68f, .18f}}, {.87f, .12f, .043f}, .12f, .35f},
+        {4, false, {{-2.35f, -.98f, .1f}, {15, 30, -12}, {.83f, .83f, .83f}}, {.13f, .49f, .51f}, .45f, .24f},
+        {5, true, {{-.18f, -1.04f, .07f}, {}, {.70f, .70f, .70f}}, {.96f, .70f, .32f}, 1, .13f},
+        {6, true, {{2.05f, -1.04f, .07f}, {}, {.70f, .70f, .70f}}, {.96f, .70f, .32f}, 1, .60f}
+    };
+    // Subpixel-width ribs slant across a darker opaque backing plate.
+    for (int i = 0; i < 18; ++i) {
+        instances_.push_back({10 + i, false, {{-.84f + i * .22f, .77f, -.31f},
+                             {0, 0, -6}, {.037f, 1.62f, .105f}}, {.85f, .83f, .69f}, 0, .78f});
+    }
+}
+
+glm::vec3 PbrScene::boundsLow() const {
+    return cube_ ? glm::vec3{-3.7f, -2.f, -.89f} : layout().boundsLow();
+}
+glm::vec3 PbrScene::boundsHigh() const {
+    return cube_ ? glm::vec3{3.7f, 2.f, 1.55f} : layout().boundsHigh();
+}
+
 void PbrScene::resetLayout(float aspect) {
+    if (cube_) {
+        camera.frameBounds(boundsLow(), boundsHigh(), aspect);
+        camera.setHomeAngles(0, 0);
+        lights = defaultLighting({}, 3.7f);
+        return;
+    }
     layout().frameCamera(camera, aspect);
     lights = defaultLighting({}, layout().sphereExtent());
 }
 
 void PbrScene::setSingleSphere(bool single, float aspect) {
-    if (single == single_) return;
+    if (cube_ || single == single_) return;
     single_ = single;
     resetLayout(aspect);
 }
 
 void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow) const {
     program_.begin(camera.view(), camera.projection(width, height), view_, false, lights, camera.position(), ibl, shadow);
+    if (cube_) {
+        for (const auto& item : instances_) {
+            const auto model = item.pose.model();
+            program_.transform(model, glm::transpose(glm::inverse(glm::mat3(model))));
+            program_.factors(glm::vec4(item.base, 1), {item.metallic, item.roughness, 1, 1}, glm::vec3(0), 0);
+            (item.sphere ? sphere_ : *cube_).draw();
+        }
+        glUseProgram(0);
+        return;
+    }
     visitSpheres(single_, [&](const glm::mat4& model, int row, int col) {
         program_.transform(model, glm::mat3(1));
         program_.factors(glm::vec4(single_ ? base_ : gridBase, 1),
@@ -99,11 +142,22 @@ void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowS
 }
 
 void PbrScene::drawDepth(const ShadowMap& shadow) const {
+    if (cube_) {
+        for (const auto& item : instances_)
+            shadow.draw(item.sphere ? sphere_ : *cube_, item.pose.model());
+        return;
+    }
     visitSpheres(single_, [&](const glm::mat4& model, int, int) { shadow.draw(sphere_, model); });
     if (receiver_) shadow.draw(*receiver_, layout().receiverModel());
 }
 
 void PbrScene::controls(float aspect) {
+    if (cube_) {
+        materialViewControls(view_);
+        if (ImGui::Button("Front camera (R)")) camera.reset();
+        lightingControls(lights, {}, 3.7f);
+        return;
+    }
     bool single = single_;
     if (ImGui::Checkbox("Single test sphere", &single)) setSingleSphere(single, aspect);
     materialViewControls(view_);

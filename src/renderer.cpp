@@ -155,7 +155,7 @@ public:
         ImGui::SetNextWindowSizeConstraints(ImVec2(260, 0),
             ImVec2(405, static_cast<float>(std::max(100, size.height - 24))));
         if (ImGui::Begin("PBR-RenderLab", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("Scene: %s", gallery ? "PBR gallery" : asset ? "Assets" : scene ? "Geometry" : "Triangle (M0)");
+            ImGui::Text("Scene: %s", gallery ? (gallery->temporalDemo() ? "Temporal" : "PBR gallery") : asset ? "Assets" : scene ? "Geometry" : "Triangle (M0)");
             if (asset) asset->controls(static_cast<float>(size.fbWidth) / size.fbHeight);
             if (gallery) gallery->controls(static_cast<float>(size.fbWidth) / size.fbHeight);
             if (asset || gallery) {
@@ -369,7 +369,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     const float aspect = initial.fbWidth > 0 && initial.fbHeight > 0
         ? static_cast<float>(initial.fbWidth) / initial.fbHeight : 1.0f;
     if (options.scene == Scene::Assets) asset.emplace(assets, options.model, options.view, aspect, options.normalMap);
-    else if (options.scene == Scene::Pbr) gallery.emplace(assets, options.view, aspect, options.shadow);
+    else if (options.scene == Scene::Pbr || options.scene == Scene::Temporal)
+        gallery.emplace(assets, options.view, aspect, options.shadow, options.scene == Scene::Temporal);
     else if (options.scene == Scene::Triangle) triangle.emplace(assets / "shaders");
     else geometry.emplace(assets / "shaders");
     if (gallery || asset) presenter.emplace(assets / "shaders");
@@ -468,7 +469,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             else if (shadowMap) verifyShadow(assets);
             else if (environment) verifyIbl(assets, *environment);
             else if (gallery) {
-                if (mode == MaterialView::Metallic || mode == MaterialView::Roughness)
+                if (!gallery->temporalDemo() && (mode == MaterialView::Metallic || mode == MaterialView::Roughness))
                     verifyGalleryData(*gallery, mode, size.fbWidth, size.fbHeight);
                 verifyPbrPixels(assets, *presenter, size.fbWidth, size.fbHeight);
                 verifyHdrOwnership(*presenter);
@@ -555,7 +556,7 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
               << "\nwindow=" << size.width << 'x' << size.height
               << " framebuffer=" << size.fbWidth << 'x' << size.fbHeight
               << "\ndepthBits=" << device.depthBits << " framebufferSRGB=disabled"
-              << "\nscene=" << (options.scene == Scene::Pbr ? "pbr" : options.scene == Scene::Assets ? "assets" : options.scene == Scene::Geometry ? "geometry" : "triangle")
+              << "\nscene=" << (options.scene == Scene::Temporal ? "temporal" : options.scene == Scene::Pbr ? "pbr" : options.scene == Scene::Assets ? "assets" : options.scene == Scene::Geometry ? "geometry" : "triangle")
               << "\nassets=" << utf8Text(assets) << std::endl;
     glfwSetKeyCallback(window.get(), [](GLFWwindow* w, int key, int, int action, int) {
         if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
