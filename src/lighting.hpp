@@ -32,6 +32,6 @@ struct Lighting {
 };
 
 Lighting defaultLighting(glm::vec3 center, float radius);
-void lightingControls(Lighting& lights, glm::vec3 center, float radius);
+bool lightingControls(Lighting& lights, glm::vec3 center, float radius);
 
 } // namespace renderlab

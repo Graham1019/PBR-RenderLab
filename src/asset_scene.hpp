@@ -17,7 +17,8 @@ struct AssetScene {
     void load(const std::filesystem::path& path, float aspect, std::uint64_t budget = modelSwitchBudget);
     const AssetStorage& storage() const { return model_->gpu.storage(); }
     const AssetMetadata& metadata() const { return model_->info; }
-    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {}) const;
+    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {},
+              TemporalFrame* frame = nullptr) const;
     void drawDepth(const ShadowMap& shadow) const { model_->gpu.drawDepth(shadow); }
     glm::vec3 boundsLow() const { return model_->info.low; }
     glm::vec3 boundsHigh() const { return model_->info.high; }
@@ -25,6 +26,7 @@ struct AssetScene {
 
     OrbitCamera camera;
     Lighting lights;
+    std::uint64_t revision() const { return revision_; }
     MaterialView view() const { return view_; }
 
 private:
@@ -42,6 +44,7 @@ private:
     glm::vec3 lightCenter_{};
     float lightRadius_{};
     int selectedMaterial_{};
+    std::uint64_t revision_{};
     MaterialView view_ = MaterialView::BaseColor;
     bool normalMap_ = true;
     std::string error_;

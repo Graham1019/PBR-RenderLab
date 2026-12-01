@@ -5,6 +5,7 @@
 #include "lighting.hpp"
 #include "ibl_lighting.hpp"
 #include "shadow.hpp"
+#include "temporal_frame.hpp"
 
 namespace renderlab {
 
@@ -25,13 +26,15 @@ public:
     explicit MaterialProgram(const std::filesystem::path& shaderDir);
     void begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
                bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl = {},
-               const ShadowSettings& shadow = {}) const;
-    void transform(const glm::mat4& model, const glm::mat3& normal) const;
+               const ShadowSettings& shadow = {}, TemporalFrame* frame = nullptr) const;
+    void transform(const glm::mat4& model, const glm::mat3& normal,
+                   TemporalFrame* frame = nullptr, std::size_t instanceId = 0) const;
     void factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emissive, int textures) const;
 
 private:
     ShaderProgram program_;
     ShaderProgram::Uniform viewProjection_, model_, normal_, mode_, applyNormal_;
+    ShaderProgram::Uniform temporal_, previousModel_, previousView_, previousViewProjection_, view_, jitter_, known_;
     ShaderProgram::Uniform present_, baseColorFactor_, surface_, emissiveFactor_;
     ShaderProgram::Uniform eye_, direction_, directionalRGB_;
     ShaderProgram::Uniform environmentWeights_, worldToEnvironment_;
@@ -66,7 +69,7 @@ public:
     void draw(const glm::mat4& view, const glm::mat4& projection,
               MaterialView mode, bool normalMapEnabled = true,
               const Lighting& lights = {}, glm::vec3 eye = {}, const IblSettings& ibl = {},
-              const ShadowSettings& shadow = {}) const;
+              const ShadowSettings& shadow = {}, TemporalFrame* frame = nullptr) const;
     void drawDepth(const ShadowMap& shadow) const;
     std::size_t textureCount() const { return textures_.size(); }
 

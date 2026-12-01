@@ -9,6 +9,7 @@ namespace renderlab {
 
 enum class ShadowFilter { Off, Hard, Pcf };
 enum class Scene { Geometry, Triangle, Assets, Pbr, Temporal };
+enum class TemporalView { Color, Velocity, Validity };
 enum class ReceiverPose { Orbit, Zoom };
 
 struct Options {
@@ -17,6 +18,11 @@ struct Options {
     bool version = false;
     bool smoke = false;
     std::optional<ReceiverPose> receiverPose;
+    TemporalView temporalView = TemporalView::Color;
+    bool still = false;
+    bool cameraTrack = false;
+    int runFrames = 0;
+    int pixelWidth = 0, pixelHeight = 0;
     bool ibl = false;
     bool shadow = false;
     bool shadowPreview = false;

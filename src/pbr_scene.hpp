@@ -9,19 +9,22 @@
 namespace renderlab {
 
 MaterialView materialViewForKey(std::string_view key);
-void materialViewControls(MaterialView& view);
+bool materialViewControls(MaterialView& view);
 
 class PbrScene {
 public:
     PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect,
              bool shadowReceiver = false, bool temporalDemo = false);
     void controls(float aspect);
+    void setTime(double seconds);
     void setSingleSphere(bool single, float aspect);
-    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {}) const;
+    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {},
+              TemporalFrame* frame = nullptr) const;
     void drawDepth(const ShadowMap& shadow) const;
     glm::vec3 boundsLow() const;
     glm::vec3 boundsHigh() const;
     bool temporalDemo() const { return cube_.has_value(); }
+    std::uint64_t revision() const { return revision_; }
     MaterialView view() const { return view_; }
 
     OrbitCamera camera;
@@ -44,6 +47,7 @@ private:
     void makeTemporalInstances();
     std::optional<Mesh> cube_;
     std::vector<DemoInstance> instances_;
+    std::uint64_t revision_{};
     MaterialView view_;
     bool single_ = false;
     glm::vec3 base_{.80f, .32f, .12f};

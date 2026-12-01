@@ -88,6 +88,28 @@ Options parseOptions(std::span<const fs::path> args) {
             if (count > 100000) throw std::invalid_argument(flag + " exceeds 100000 frames");
             (flag == "--warmup" ? options.warmup : options.samples) = count;
             seen = true;
+        } else if (flag == "--motion-view") {
+            if (++i == args.size()) throw std::invalid_argument("--motion-view needs velocity or validity");
+            const auto key = utf8Text(args[i]);
+            if (key == "velocity") options.temporalView = TemporalView::Velocity;
+            else if (key == "validity") options.temporalView = TemporalView::Validity;
+            else throw std::invalid_argument("--motion-view needs velocity or validity");
+        } else if (flag == "--still") {
+            options.still = true;
+        } else if (flag == "--camera-track") {
+            options.cameraTrack = true;
+        } else if (flag == "--run-frames") {
+            if (++i == args.size()) throw std::invalid_argument("--run-frames needs a frame count");
+            options.runFrames = parseCount(args[i], flag);
+        } else if (flag == "--extent") {
+            if (++i == args.size()) throw std::invalid_argument("--extent needs WIDTHxHEIGHT");
+            const auto arg = utf8Text(args[i]);
+            const auto sep = arg.find('x');
+            if (sep == std::string::npos) throw std::invalid_argument("--extent needs WIDTHxHEIGHT");
+            options.pixelWidth = parseCount(arg.substr(0, sep), flag);
+            options.pixelHeight = parseCount(arg.substr(sep+1), flag);
+            if (options.pixelWidth > 8192 || options.pixelHeight > 8192)
+                throw std::invalid_argument("--extent exceeds 8192 pixels per dimension");
         } else if (flag == "--smoke") {
             options.smoke = true;
         } else if (flag == "--receiver-pose") {
@@ -163,6 +185,11 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
+    const bool customTimeline = options.still || options.cameraTrack || options.runFrames ||
+        options.pixelWidth || options.temporalView != TemporalView::Color;
+    if (customTimeline && (options.memoryCheck || options.benchmark || options.receiverPose))
+        throw std::invalid_argument("Experiment and receiver fixtures use fixed settings");
+    if (options.runFrames && options.smoke) throw std::invalid_argument("Choose --run-frames or --smoke");
     if (!options.benchmark && (hasWarmup || hasSamples || options.output))
         throw std::invalid_argument("--warmup, --samples and --output require --benchmark");
     if (options.benchmark || options.memoryCheck) {
@@ -188,6 +215,10 @@ Options parseOptions(std::span<const fs::path> args) {
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
     if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
     const bool materialScene = options.scene == Scene::Pbr || options.scene == Scene::Assets || options.scene == Scene::Temporal;
+    if (options.temporalView != TemporalView::Color && !materialScene)
+        throw std::invalid_argument("Motion diagnostics require a material scene");
+    if ((options.still || options.cameraTrack) && options.scene != Scene::Temporal)
+        throw std::invalid_argument("The deterministic timeline requires --scene temporal");
     if ((options.ibl || options.shadow) && !materialScene)
         throw std::invalid_argument("--ibl and --shadow require a material scene");
     if ((options.view == "ibl-diffuse" || options.view == "ibl-specular") && !options.ibl)

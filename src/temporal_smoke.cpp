@@ -1,0 +1,182 @@
+#include "temporal_smoke.hpp"
+
+#include "asset_gpu.hpp"
+#include "hdr.hpp"
+#include "temporal_frame.hpp"
+
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/trigonometric.hpp>
+
+#include <array>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace renderlab {
+namespace {
+constexpr int side = 65;
+constexpr int center = side / 2;
+constexpr glm::mat4 identity{1};
+constexpr glm::vec3 facing{0, 0, 1};
+
+glm::mat4 offset(float x, float y, float z) {
+    return glm::translate(identity, {x, y, z});
+}
+
+Mesh sheet(bool slope) {
+    MeshData data;
+    if (slope) {
+        // Image-space NDC corners (-.5,-.5), (.5,-.5), (0,.5) at depths 2,4,8.
+        data.vertices = {{{-1,-1,-2},facing,{}}, {{2,-2,-4},facing,{}}, {{0,4,-8},facing,{}}};
+        data.indices = {0,1,2};
+    } else {
+        data.vertices = {{{-3,-3,-4},facing,{}}, {{3,-3,-4},facing,{}},
+                         {{3,3,-4},facing,{}}, {{-3,3,-4},facing,{}}};
+        data.indices = {0,1,2, 0,2,3};
+    }
+    return Mesh(data);
+}
+
+struct State {
+    glm::mat4 view{1}, model{1};
+    float nearPlane{1}, farPlane{20};
+    int id{42};
+    glm::vec2 jitter{};
+    float fovDegrees{90};
+};
+
+struct Pixel {
+    std::array<float,4> motion{}, color{};
+    float currentDepth{};
+};
+
+Pixel readPixel(const HdrTarget& target, int x, int y) {
+    Pixel value;
+    target.bindRead();
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_FLOAT, value.color.data());
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_FLOAT, value.motion.data());
+    glReadBuffer(GL_COLOR_ATTACHMENT2);
+    glReadPixels(x, y, 1, 1, GL_RED, GL_FLOAT, &value.currentDepth);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    return value;
+}
+
+struct Probe {
+    HdrTarget target;
+    MaterialProgram material;
+    int assertions{};
+
+    explicit Probe(const std::filesystem::path& assets) : material(assets / "shaders") {
+        target.resize(side, side, GL_RGBA32F, true);
+    }
+
+    void draw(const Mesh& mesh, TemporalFrame& frame, const State& state, bool reset) {
+        const auto projection = glm::perspectiveRH_NO(glm::radians(state.fovDegrees), 1.f,
+                                                       state.nearPlane, state.farPlane);
+        frame.begin(state.view, projection, state.jitter, reset);
+        target.begin();
+        material.begin(state.view, projection, MaterialView::Lit, false, {}, {}, {}, {}, &frame);
+        material.transform(state.model, glm::mat3(state.model), &frame, state.id);
+        material.factors(glm::vec4(1), {0,1,1,1}, {2,3,4}, 0);
+        mesh.draw();
+    }
+
+    Pixel pair(const Mesh& mesh, const State& previous = {}, const State& current = {},
+               int x = center, int y = center) {
+        TemporalFrame frame;
+        draw(mesh, frame, previous, true);
+        frame.commit();
+        draw(mesh, frame, current, false);
+        return readPixel(target, x, y);
+    }
+
+    void expect(const char* label, double observed, double reference, double tolerance = .00003) {
+        ++assertions;
+        std::cout << "T1 " << label << " measured=" << std::setprecision(9) << observed
+                  << " expected=" << reference << " abs=" << tolerance << '\n';
+        if (!std::isfinite(observed) || std::abs(observed - reference) > tolerance)
+            throw std::runtime_error(std::string("T1 motion assertion: ") + label);
+    }
+};
+
+} // namespace
+
+void verifyTemporalMotion(const std::filesystem::path& assets) {
+    Probe probe(assets);
+    const auto plane = sheet(false);
+    const auto slope = sheet(true);
+
+    const auto stationary = probe.pair(plane);
+    probe.expect("static validity", stationary.motion[3], 1);
+    probe.expect("static x", stationary.motion[0], 0);
+    probe.expect("static y", stationary.motion[1], 0);
+    probe.expect("current raw depth", stationary.currentDepth, 4);
+    probe.expect("expected previous depth", stationary.motion[2], 4);
+    probe.expect("unmodified HDR radiance", stationary.color[2], 4);
+
+    State current;
+    current.model = offset(.5f, -.25f, 0);
+    // At d=4 and 90 degrees, half of the NDC displacement gives delta/(2*4) UV.
+    const auto rigid = probe.pair(plane, {}, current);
+    probe.expect("rigid x UV", rigid.motion[0], .0625);
+    probe.expect("rigid y UV", rigid.motion[1], -.03125);
+    probe.expect("rigid validity", rigid.motion[3], 1);
+
+    State previous;
+    previous.model = glm::rotate(identity, glm::radians(90.f), {0,0,1});
+    const auto turn = probe.pair(plane, previous, {}, center + 13, center);
+    probe.expect("rotation x UV", turn.motion[0], 13. / side);
+    probe.expect("rotation y UV", turn.motion[1], -13. / side);
+
+    current = {};
+    current.view = offset(-.5f, .25f, 0);
+    const auto strafe = probe.pair(plane, {}, current);
+    probe.expect("camera strafe x", strafe.motion[0], -.0625);
+    probe.expect("camera strafe y", strafe.motion[1], .03125);
+
+    // Screen center has barycentric weights (1/4,1/4,1/2). The plane-ray
+    // intersection depth is 1/(1/4/2+1/4/4+1/2/8)=4 m. In the former camera
+    // the same point was at (-.5,0,-5). The corresponding motion is +.05 UV.
+    previous = {};
+    previous.view = offset(-.5f, 0, -1);
+    previous.nearPlane = 2;
+    previous.farPlane = 10;
+    current = {};
+    current.farPlane = 9;
+    const auto dolly = probe.pair(slope, previous, current);
+    probe.expect("perspective x", dolly.motion[0], .05);
+    probe.expect("dolly current depth", dolly.currentDepth, 4);
+    probe.expect("dolly expected old depth", dolly.motion[2], 5);
+    probe.expect("changing near far validity", dolly.motion[3], 1);
+
+    // Change focal length continuously around the same centre. At the sampled
+    // point the old focal length was tan(30°) times the new one.
+    current.fovDegrees = 60;
+    const auto zoom = probe.pair(plane, {}, current, center + 9, center);
+    probe.expect("continuous FOV zoom", zoom.motion[0], 9. / side * (1 - std::tan(std::acos(-1.)/6)));
+    probe.expect("continuous FOV validity", zoom.motion[3], 1);
+
+    previous = {};
+    previous.model = offset(0, 0, 6);
+    const auto behind = probe.pair(plane, previous);
+    probe.expect("behind camera current coverage", behind.currentDepth, 4);
+    probe.expect("previous w negative", behind.motion[3], 0);
+    previous.model = offset(12, 0, 0);
+    probe.expect("previous x outside", probe.pair(plane, previous).motion[3], 0);
+    previous.model = offset(0, 0, -20);
+    probe.expect("previous far outside", probe.pair(plane, previous).motion[3], 0);
+    current = {};
+    current.id = 45;
+    probe.expect("new identity", probe.pair(plane, {}, current).motion[3], 0);
+    const auto background = probe.pair(plane, {}, {}, 1, 1);
+    probe.expect("background validity", background.motion[3], 0);
+    probe.expect("background raw depth", background.currentDepth, 0);
+
+    std::cout << "T1 numerical motion assertions=" << probe.assertions << std::endl;
+}
+
+} // namespace renderlab

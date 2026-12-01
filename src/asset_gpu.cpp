@@ -108,7 +108,10 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
     : program_(shaderDir / "material.vert", shaderDir / "material.frag"),
       viewProjection_(program_.required("uViewProjection")), model_(program_.required("uModel")),
       normal_(program_.required("uNormalMatrix")), mode_(program_.required("uMode")),
-      applyNormal_(program_.required("uApplyNormal")), present_(program_.required("uTextures")),
+      applyNormal_(program_.required("uApplyNormal")), temporal_(program_.required("uTemporal")),
+      previousModel_(program_.required("uPreviousModel")), previousView_(program_.required("uPreviousView")),
+      previousViewProjection_(program_.required("uPreviousViewProjection")), view_(program_.required("uView")),
+      jitter_(program_.required("uJitterNdc")), known_(program_.required("uKnownInstance")), present_(program_.required("uTextures")),
       baseColorFactor_(program_.required("uBaseColorFactor")), surface_(program_.required("uSurface")),
       emissiveFactor_(program_.required("uEmissiveFactor")), eye_(program_.required("uEye")),
       direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")),
@@ -139,9 +142,16 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
 
 void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
                             bool normalMapEnabled, const Lighting& lights, glm::vec3 eye,
-                            const IblSettings& ibl, const ShadowSettings& shadow) const {
+                            const IblSettings& ibl, const ShadowSettings& shadow, TemporalFrame* frame) const {
     program_.use();
-    program_.set(viewProjection_, projection * view);
+    program_.set(temporal_, frame ? 1 : 0);
+    program_.set(viewProjection_, frame ? frame->viewProjection() : projection * view);
+    if (frame) {
+        program_.set(view_, frame->view());
+        program_.set(previousView_, frame->previousView());
+        program_.set(previousViewProjection_, frame->previousViewProjection());
+        program_.set(jitter_, glm::vec3(2.f * frame->jitterUV(), 0));
+    }
     program_.set(mode_, static_cast<int>(mode));
     program_.set(applyNormal_, static_cast<int>(normalMapEnabled));
     if (!usesLightingPass(mode)) return;
@@ -185,7 +195,13 @@ void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, 
     }
 }
 
-void MaterialProgram::transform(const glm::mat4& model, const glm::mat3& normal) const {
+void MaterialProgram::transform(const glm::mat4& model, const glm::mat3& normal,
+                                TemporalFrame* frame, std::size_t instanceId) const {
+    if (frame) {
+        const auto* previous = frame->record(instanceId, model);
+        program_.set(previousModel_, previous ? *previous : model);
+        program_.set(known_, previous ? 1 : 0);
+    }
     program_.set(model_, model);
     program_.set(normal_, normal);
 }
@@ -231,10 +247,11 @@ AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asse
 
 void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
                     MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye,
-                    const IblSettings& ibl, const ShadowSettings& shadow) const {
-    program_.begin(view, projection, mode, normalMapEnabled, lights, eye, ibl, shadow);
-    for (const auto& instance : instances_) {
-        program_.transform(instance.model, instance.normal);
+                    const IblSettings& ibl, const ShadowSettings& shadow, TemporalFrame* frame) const {
+    program_.begin(view, projection, mode, normalMapEnabled, lights, eye, ibl, shadow, frame);
+    for (std::size_t id = 0; id < instances_.size(); ++id) {
+        const auto& instance = instances_[id];
+        program_.transform(instance.model, instance.normal, frame, id);
         for (const auto& primitive : meshes_[instance.mesh]) {
             const auto& material = materials_[primitive.material];
             program_.factors(material.baseColor, material.surface, material.emissive, material.present);

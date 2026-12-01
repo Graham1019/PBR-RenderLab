@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <stdexcept>
 
 namespace renderlab {
@@ -50,7 +51,8 @@ MaterialView materialViewForKey(std::string_view key) {
     throw std::invalid_argument("Unknown material view: " + std::string(key));
 }
 
-void materialViewControls(MaterialView& view) {
+bool materialViewControls(MaterialView& view) {
+    const auto before = view;
     const auto selected = std::find_if(views.begin(), views.end(), [view](const auto& v) { return v.mode == view; });
     ImGui::SetNextItemWidth(200);
     if (ImGui::BeginCombo("View", selected == views.end() ? "Internal" : selected->label)) {
@@ -59,6 +61,7 @@ void materialViewControls(MaterialView& view) {
         }
         ImGui::EndCombo();
     }
+    return view != before;
 }
 
 PbrScene::PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect,
@@ -89,6 +92,22 @@ void PbrScene::makeTemporalInstances() {
     }
 }
 
+void PbrScene::setTime(double seconds) {
+    if (!cube_) return;
+    if (!std::isfinite(seconds)) throw std::invalid_argument("Temporal scene time must be finite");
+    for (auto& item : instances_) {
+        if (item.id == 3) {
+            item.pose.translation.x = static_cast<float>(2.35 * std::sin(.65 * seconds));
+            item.pose.translation.z = static_cast<float>(.45 + .30 * std::sin(.9 * seconds));
+        } else if (item.id == 4) {
+            item.pose.rotationDegrees.y = static_cast<float>(30 + std::fmod(seconds, 360. / 38.) * 38.);
+        } else if (item.id >= 10) {
+            item.pose.translation.x = -.84f + (item.id - 10) * .22f +
+                                      static_cast<float>(.12 * std::sin(.55 * seconds));
+        }
+    }
+}
+
 glm::vec3 PbrScene::boundsLow() const {
     return cube_ ? glm::vec3{-3.7f, -2.f, -.89f} : layout().boundsLow();
 }
@@ -109,16 +128,18 @@ void PbrScene::resetLayout(float aspect) {
 
 void PbrScene::setSingleSphere(bool single, float aspect) {
     if (cube_ || single == single_) return;
+    ++revision_;
     single_ = single;
     resetLayout(aspect);
 }
 
-void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow) const {
-    program_.begin(camera.view(), camera.projection(width, height), view_, false, lights, camera.position(), ibl, shadow);
+void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow,
+                    TemporalFrame* frame) const {
+    program_.begin(camera.view(), camera.projection(width, height), view_, false, lights, camera.position(), ibl, shadow, frame);
     if (cube_) {
         for (const auto& item : instances_) {
             const auto model = item.pose.model();
-            program_.transform(model, glm::transpose(glm::inverse(glm::mat3(model))));
+            program_.transform(model, glm::transpose(glm::inverse(glm::mat3(model))), frame, item.id);
             program_.factors(glm::vec4(item.base, 1), {item.metallic, item.roughness, 1, 1}, glm::vec3(0), 0);
             (item.sphere ? sphere_ : *cube_).draw();
         }
@@ -126,7 +147,7 @@ void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowS
         return;
     }
     visitSpheres(single_, [&](const glm::mat4& model, int row, int col) {
-        program_.transform(model, glm::mat3(1));
+        program_.transform(model, glm::mat3(1), frame, 5 * row + col);
         program_.factors(glm::vec4(single_ ? base_ : gridBase, 1),
                          {single_ ? metallic_ : .25f * row, single_ ? roughness_ : .25f * col, 1, 1},
                          glm::vec3(0), 0);
@@ -134,7 +155,7 @@ void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowS
     });
     if (receiver_) {
         const auto model = layout().receiverModel();
-        program_.transform(model, glm::transpose(glm::inverse(glm::mat3(model))));
+        program_.transform(model, glm::transpose(glm::inverse(glm::mat3(model))), frame, 25);
         program_.factors(glm::vec4(.32f, .32f, .32f, 1.f), {0, .85f, 1, 1}, glm::vec3(0), 0);
         receiver_->draw();
     }
@@ -153,18 +174,21 @@ void PbrScene::drawDepth(const ShadowMap& shadow) const {
 
 void PbrScene::controls(float aspect) {
     if (cube_) {
-        materialViewControls(view_);
-        if (ImGui::Button("Front camera (R)")) camera.reset();
-        lightingControls(lights, {}, 3.7f);
+        if (materialViewControls(view_)) ++revision_;
+        if (ImGui::Button("Front camera (R)")) {
+            camera.reset();
+            ++revision_;
+        }
+        if (lightingControls(lights, {}, 3.7f)) ++revision_;
         return;
     }
     bool single = single_;
     if (ImGui::Checkbox("Single test sphere", &single)) setSingleSphere(single, aspect);
-    materialViewControls(view_);
+    if (materialViewControls(view_)) ++revision_;
     if (single_) {
-        ImGui::SliderFloat3("Linear base RGB", &base_.x, 0, 1, "%.3f", sliders);
-        ImGui::SliderFloat("Metallic", &metallic_, 0, 1, "%.3f", sliders);
-        ImGui::SliderFloat("Roughness", &roughness_, 0, 1, "%.3f", sliders);
+        if (ImGui::SliderFloat3("Linear base RGB", &base_.x, 0, 1, "%.3f", sliders)) ++revision_;
+        if (ImGui::SliderFloat("Metallic", &metallic_, 0, 1, "%.3f", sliders)) ++revision_;
+        if (ImGui::SliderFloat("Roughness", &roughness_, 0, 1, "%.3f", sliders)) ++revision_;
         ImGui::Text("Raw r %.3f   BRDF r %.3f", roughness_, std::max(.1f, roughness_));
     } else {
         ImGui::TextUnformatted("Roughness   0 -> 1   left to right");
@@ -178,8 +202,11 @@ void PbrScene::controls(float aspect) {
         ImGui::Text("M %.2f   Raw r %.2f   BRDF r %.2f", row_ * .25f, column_ * .25f,
                     std::max(.1f, column_ * .25f));
     }
-    if (ImGui::Button("Front camera (R)")) camera.reset();
-    lightingControls(lights, {}, layout().sphereExtent());
+    if (ImGui::Button("Front camera (R)")) {
+        camera.reset();
+        ++revision_;
+    }
+    if (lightingControls(lights, {}, layout().sphereExtent())) ++revision_;
 }
 
 } // namespace renderlab
