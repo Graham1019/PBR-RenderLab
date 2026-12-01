@@ -4,6 +4,14 @@
 
 分支 `feat/m3-m7-autonomous` 从 M3 检查点 `59d8f15851b0d4d84646d9b21b701ab254aa090e` 建立。main 检查点 `c09c8153f847882857bbc3ec15831235e13f5305` 包含审核 M2 Head `c6c0037706bcf6fec523745663e302b64ecb58ad`。M7 功能范围已冻结。最近经过完整 Mac Debug/Release、GPU、最低 CMake、sanitizer 和仓库外运行包复核的源码为 `452ede528651ec7c1653b2595598288bcfa59fb5`。M6 源码 `b5942a9`、数据提交 `7386456` 分列。M5 源码 `c0d8896` 和证据提交 `ffa6be4` 的双平台 CI 均成功。M4 源码为 `8604864`，其文档与截图提交 `fa37d1e` 已通过双平台 CI。M3 源码 `38ce072` 与独立交付文档 Head `59d8f15` 对应。
 
+## 2026-12-01 相机裁剪修复
+
+本轮从已审查的 `efde7a821995ccb0381a2faf62bd241ffaaed651` 继续，起点工作区干净，本地、远端累计分支和 Draft PR #5 的 head 一致。修复提交为 `6cc3cf50c66249ce670d04605fdcdc894cad586a`。后续证据提交仅更新 Markdown、读回摘录及四张实机截图。累计分支为 `feat/m3-m7-autonomous`，#5 指向 main，保持 Draft，自动合并关闭。M3 独立 PR #4 单独保留。[累计 PR 和最终 Head](https://github.com/Graham1019/PBR-RenderLab/pull/5)
+
+单球的构图半径曾同时限制远平面。修复使相机裁剪范围覆盖接收板，保留原轨道中心和默认距离。Mac 实机在 +45° 和反向拉近两个姿态复现旧远面切掉板内像素；修复后相同像素的深度及线性 HDR 均通过。两配置各通过 14/14 CTest、49 个画面回归进程及另 1 个模型切换进程。默认阴影阵列修复前后的完整后缓冲 RGB 字节一致。实测源码已通过 macOS Debug 与 Windows MSVC Release CI。Windows 真机 GPU 为 **Not run**，22 项用户验收仍为 **Pending**。本轮未重采性能数据。[复现、命令与截图](validation/CameraReceiver.md) · [源码 CI](https://github.com/Graham1019/PBR-RenderLab/actions/runs/46672360514) · [用户复验第 16 项](USER_REGRESSION.md)
+
+## M3–M7 阶段记录
+
 | 阶段 | 实现 | 自动验证 | 用户人工验收 | 合并 |
 | --- | --- | --- | --- | --- |
 | M3 | 完成 | Mac 两配置各 6 CTest、29 GPU 进程，双平台 CI 成功 | Pending | Draft PR #4 |

@@ -23,7 +23,7 @@ app="$repo/build/mac-release/bin/Release/pbr_renderlab"
 | 1. 展厅 | Pending | 查看完整阵列。展开 **Inspect grid sphere**，将 Row、Column 分别置于 0、2、4。 | 5 行 × 5 列共 25 球。由左至右 roughness 从 0 到 1，由下至上 metallic 从 0 到 1，每步 0.25。面板数值对应所选行列。 |
 | 2. 粗糙度 | Pending | View 选 **Direct Specular**，在同一行横向比较，再右拖相机看高光掠过球面。 | 低粗糙度的峰窄、集中，较粗糙球有较宽的高光。第一列显示 Raw r 0、BRDF r 0.1。 |
 | 3. 金属度 | Pending | 固定一列，从下往上比较 **Lit / Combined** 和 **Direct Diffuse**。 | 纯金属行的直接漫反射为黑色，低金属度球仍有底色漫反射。只使用直接光时，纯金属球缺少直接高光的区域可接近黑色。 |
-| 4. 单球 | Pending | 勾选 **Single test sphere**，在 Lit 中分别调整 **Linear base RGB**、**Metallic** 和 **Roughness**。 | 单球底色、金属镜面颜色及高光范围随各自输入实时改变。 |
+| 4. 单球 | Pending | 勾选 **Single test sphere**，在 Lit 中分别调整 **Linear base RGB**、**Metallic** 和 **Roughness**。 | 单球底色、金属镜面颜色及高光范围随各自输入实时改变。单球与阴影接收板同时启用时的环绕操作见第 16 项。 |
 | 5. 方向光 | Pending | 展开 **Direct lights**，选 **All lights off**。在 **Directional light** 中启用灯，逐项改变 **Ray direction**、**Linear RGB** 和 **Intensity**，最后关闭。 | 调整非零方向会移动受光区，颜色与强度生效。关闭最后一盏灯时，无自发光的测试球为黑色。 |
 | 6. 点光源 | Pending | 从全关开始，只启用 **Point light 1**。保持 X/Y 不变、Z 在球体前方，调整 **Offset from center (m)** 的 Z，再调 **Intensity / limit**，最后选 **Restore default lights**。 | 正面受光区的位置与亮度随点源变化，增大保护半径外的距离可见衰减。恢复按钮重置该布局的灯位和强度。 |
 | 7. BRDF 分量 | Pending | 返回阵列，在 **Direct Diffuse**、**Direct Specular**、**F0 (linear reflectance)** 与 Lit 间切换。 | Diffuse 显示实际漫反射照明，Specular 显示实际镜面照明。F0 在非金属行呈接近 0.04 的线性暗灰，在纯金属行采用线性底色。 |
@@ -49,7 +49,7 @@ app="$repo/build/mac-release/bin/Release/pbr_renderlab"
 
 | 项目 | 状态 | 操作与预期 |
 | --- | --- | --- |
-| 16. 硬阴影与 PCF | Pending | 在 Lit 中查看球后接收板，开关 **Enable directional shadow**。板与球的位置不变，开启时出现投影。切换 **3 x 3 PCF** 并比较同一条边，再提高 **Shadow resolution**。PCF 平滑局部锯齿，更高分辨率使阴影 texel 变小。 |
+| 16. 硬阴影与 PCF | Pending | 在 Lit 中查看球后接收板，开关 **Enable directional shadow**。板与球的位置不变，开启时出现投影。切换 **3 x 3 PCF** 并比较同一条边，再提高 **Shadow resolution**。PCF 平滑局部锯齿，更高分辨率使阴影 texel 变小。再勾选 **Single test sphere**，按 R，保持默认距离，在面板外按住右键水平向左拖约 150 个逻辑像素（yaw +45°）。观察球后上方的板面。接收板左边缘应从球左上方露出，缓慢环绕时可见板面应一直延伸到板边。反向环绕并轻滚缩放，再按 R，应返回原正面单球构图。 |
 | 17. 深度图与 bias | Pending | 开启 **Preview shadow depth**，改变方向光的 **Ray direction**。能看到随光向变化的深度轮廓。关闭预览后恢复正常彩色场景。把 **Depth bias** 在接近 0 与较大值之间调节，观察贴面条纹或阴影贴合度，再恢复 0.001。 |
 | 18. 其他光源 | Pending | 保持点光源或环境光开启，只关闭面板中 **Directional light** 的 **Enabled**，再切换阴影。比较同一块接收面或金属球，点光与环境贡献应保持稳定。打开方向光后投影重新可见。 |
 
