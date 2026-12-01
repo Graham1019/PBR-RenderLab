@@ -67,7 +67,9 @@ def check_contents(root, system, records):
     required = {"RUN_PACKAGE.md", "assets/environments/SOURCE.md",
                 "assets/models/diagnostic/diagnostic.glb", "assets/models/diagnostic/varying.gltf",
                 "assets/models/diagnostic/seam.gltf", "assets/shaders/material.frag",
-                "assets/shaders/ibl_bake.frag", "assets/shaders/shadow_depth.vert"}
+                "assets/shaders/ibl_bake.frag", "assets/shaders/shadow_depth.vert",
+                "assets/shaders/motion_view.frag", "assets/shaders/temporal_resolve.frag",
+                "assets/shaders/temporal_reasons.frag"}
     if system == "Windows":
         required.update({"pbr_renderlab.exe", "msvcp140.dll", "vcruntime140.dll",
                          "vcruntime140_1.dll", "assets/licenses/MSVC-Runtime.txt"})
@@ -103,7 +105,8 @@ def check_executable(root, system):
             raise ValueError(f"Unexpected non-system macOS dependency: {libraries}")
     with tempfile.TemporaryDirectory(prefix="pbr independent cwd ") as cwd:
         help_text = subprocess.check_output([str(exe), "--help"], cwd=cwd, timeout=30)
-        if b"--scene" not in help_text or b"--benchmark" not in help_text:
+        if any(token not in help_text for token in
+               (b"--scene", b"--benchmark", b"temporal", b"--taa", b"--motion-view")):
             raise ValueError("Relocated executable failed its CLI check")
 
 
@@ -147,7 +150,7 @@ def installed_manifest(config, root):
     (root/MANIFEST).write_text(json.dumps(data, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
 
 
-def make_package(build, config, prefix, archive):
+def make_package(build, config, prefix, archive, expected_source=None):
     if archive.suffix.lower() != ".zip" or prefix == archive or prefix in archive.parents:
         raise ValueError("Place the .zip archive outside the installation directory")
     if platform.system() == "Windows" and config.lower() == "debug":
@@ -162,6 +165,8 @@ def make_package(build, config, prefix, archive):
         subprocess.run(["cmake", "--install", str(build), "--config", config, "--prefix", str(stage)], check=True)
         installed_manifest(config, stage)
         data = verify(stage)
+        if expected_source is not None and data["source"] != expected_source:
+            raise ValueError(f"Expected source {expected_source}, executable reports {data['source']}")
         # Use a fixed ZIP header time and canonical permissions. The same input
         # files on the same zlib build produce identical archive bytes.
         with tempfile.TemporaryDirectory(prefix="pbr-archive-", dir=archive.parent) as archive_temp:
@@ -201,16 +206,19 @@ def main():
     parser.add_argument("--config", choices=("Debug","Release","RelWithDebInfo","MinSizeRel"))
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--expect-source", help="require this exact full source SHA before publishing the ZIP")
     parser.add_argument("--verify", type=Path, metavar="EXTRACTED_DIRECTORY")
     args = parser.parse_args()
     if args.verify:
-        if any((args.build, args.config, args.prefix, args.archive)):
+        if any((args.build, args.config, args.prefix, args.archive, args.expect_source)):
             parser.error("use --verify separately from installation options")
         verify(args.verify.resolve())
         return
     if not all((args.build, args.config, args.prefix, args.archive)):
         parser.error("installation requires --build, --config, --prefix and --archive")
-    make_package(args.build.resolve(), args.config, args.prefix.resolve(), args.archive.resolve())
+    if args.expect_source and not re.fullmatch(r"[0-9a-f]{40}", args.expect_source):
+        parser.error("--expect-source requires a full 40-character commit hash")
+    make_package(args.build.resolve(), args.config, args.prefix.resolve(), args.archive.resolve(), args.expect_source)
 
 
 if __name__ == "__main__":

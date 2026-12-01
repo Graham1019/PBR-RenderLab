@@ -52,6 +52,7 @@ jobs:
           ${{ matrix.python }} tools/package_runtime.py --build "build/${{ matrix.configure }}" --config "${{ matrix.config }}"
           --prefix "${{ runner.temp }}/PBR 安装 ${{ matrix.config }}"
           --archive "build/packages/PBR-RenderLab-${{ matrix.build }}.zip"
+          --expect-source "${{ github.event.pull_request.head.sha || github.sha }}"
       - name: Upload runtime ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
