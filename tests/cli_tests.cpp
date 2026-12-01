@@ -46,6 +46,14 @@ void testOptions() {
     const Arguments hardShadow = {"--shadow", "--shadow-filter", "hard", "--shadow-size", "512"};
     const auto hard = renderlab::parseOptions(hardShadow);
     check(hard.shadowFilter == renderlab::ShadowFilter::Hard && hard.shadowSize == 512, "hard shadow preset");
+    const Arguments orbit = {"--scene","pbr","--shadow","--smoke","--receiver-pose","orbit"};
+    check(renderlab::parseOptions(orbit).receiverPose == renderlab::ReceiverPose::Orbit, "Single-sphere receiver smoke view");
+    expectInvalid({"--shadow","--receiver-pose","orbit"}, "receiver check without smoke");
+    expectInvalid({"--scene","assets","--shadow","--smoke","--receiver-pose","zoom"}, "receiver check on an asset");
+    expectInvalid({"--scene","pbr","--smoke","--receiver-pose","zoom"}, "receiver check without a receiver");
+    expectInvalid({"--shadow","--smoke","--receiver-pose","front"}, "unknown receiver pose");
+    expectInvalid({"--shadow","--smoke","--view","shadow-depth","--receiver-pose","orbit"}, "receiver check on a preview");
+    expectInvalid({"--memory-check","--receiver-pose","zoom"}, "receiver pose during a memory check");
     const Arguments perf = {"--benchmark","shadow-pcf","--samples","10","--output","sample.json"};
     const auto experiment = renderlab::parseOptions(perf);
     check(experiment.samples == 10 && experiment.warmup == 24 && experiment.shadowSize == 512 &&

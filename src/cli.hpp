@@ -9,12 +9,14 @@ namespace renderlab {
 
 enum class ShadowFilter { Off, Hard, Pcf };
 enum class Scene { Geometry, Triangle, Assets, Pbr };
+enum class ReceiverPose { Orbit, Zoom };
 
 struct Options {
     Scene scene = Scene::Geometry;
     bool help = false;
     bool version = false;
     bool smoke = false;
+    std::optional<ReceiverPose> receiverPose;
     bool ibl = false;
     bool shadow = false;
     bool shadowPreview = false;

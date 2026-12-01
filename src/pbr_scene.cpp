@@ -29,7 +29,6 @@ constexpr std::array views{
 };
 
 constexpr glm::vec3 gridBase{.80f, .32f, .12f};
-constexpr float receiverZ = -1.6f;
 constexpr auto sliders = ImGuiSliderFlags_AlwaysClamp;
 
 template<class Draw>
@@ -38,7 +37,7 @@ void visitSpheres(bool single, Draw&& draw) {
     const int end = single ? 3 : 5;
     for (int row = first; row < end; ++row) {
         for (int col = first; col < end; ++col) {
-            const auto model = glm::translate(glm::mat4(1), PbrScene::center(row, col));
+            const auto model = glm::translate(glm::mat4(1), PbrLayout::center(row, col));
             draw(model, row, col);
         }
     }
@@ -62,37 +61,23 @@ void materialViewControls(MaterialView& view) {
     }
 }
 
-glm::vec3 PbrScene::center(int row, int col) {
-    return {(col - 2) * 2.4f, (row - 2) * 2.4f, 0};
-}
-
 PbrScene::PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect,
                    bool shadowReceiver)
-    : program_(assets / "shaders"), sphere_(makeSphere(1.f, 96, 64)),
+    : program_(assets / "shaders"), sphere_(makeSphere(PbrLayout::sphereRadius, 96, 64)),
       view_(initialView ? materialViewForKey(*initialView) : MaterialView::Lit) {
     if (shadowReceiver) receiver_.emplace(makePlane(2.f));
     resetLayout(aspect);
 }
 
 void PbrScene::resetLayout(float aspect) {
-    const auto size = glm::vec3(layoutRadius(), layoutRadius(), 1);
-    camera.frameBounds(-size, size, aspect);
-    camera.setHomeAngles(0, 0);
-    lights = defaultLighting({}, layoutRadius());
+    layout().frameCamera(camera, aspect);
+    lights = defaultLighting({}, layout().sphereExtent());
 }
 
-glm::vec3 PbrScene::boundsLow() const {
-    return {-extent(), -extent(), receiver_ ? receiverZ : -1.f};
-}
-
-glm::vec3 PbrScene::boundsHigh() const {
-    return {extent(), extent(), 1.f};
-}
-
-glm::mat4 PbrScene::receiverModel() const {
-    // Map the local XZ plane and its +Y normal to a world XY board facing the camera (+Z).
-    const float s = extent();
-    return {{s, 0, 0, 0}, {0, 0, s, 0}, {0, -s, 0, 0}, {0, 0, receiverZ, 1}};
+void PbrScene::setSingleSphere(bool single, float aspect) {
+    if (single == single_) return;
+    single_ = single;
+    resetLayout(aspect);
 }
 
 void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow) const {
@@ -105,7 +90,7 @@ void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowS
         sphere_.draw();
     });
     if (receiver_) {
-        const auto model = receiverModel();
+        const auto model = layout().receiverModel();
         program_.transform(model, glm::transpose(glm::inverse(glm::mat3(model))));
         program_.factors(glm::vec4(.32f, .32f, .32f, 1.f), {0, .85f, 1, 1}, glm::vec3(0), 0);
         receiver_->draw();
@@ -115,11 +100,12 @@ void PbrScene::draw(int width, int height, const IblSettings& ibl, const ShadowS
 
 void PbrScene::drawDepth(const ShadowMap& shadow) const {
     visitSpheres(single_, [&](const glm::mat4& model, int, int) { shadow.draw(sphere_, model); });
-    if (receiver_) shadow.draw(*receiver_, receiverModel());
+    if (receiver_) shadow.draw(*receiver_, layout().receiverModel());
 }
 
 void PbrScene::controls(float aspect) {
-    if (ImGui::Checkbox("Single test sphere", &single_)) resetLayout(aspect);
+    bool single = single_;
+    if (ImGui::Checkbox("Single test sphere", &single)) setSingleSphere(single, aspect);
     materialViewControls(view_);
     if (single_) {
         ImGui::SliderFloat3("Linear base RGB", &base_.x, 0, 1, "%.3f", sliders);
@@ -139,7 +125,7 @@ void PbrScene::controls(float aspect) {
                     std::max(.1f, column_ * .25f));
     }
     if (ImGui::Button("Front camera (R)")) camera.reset();
-    lightingControls(lights, {}, layoutRadius());
+    lightingControls(lights, {}, layout().sphereExtent());
 }
 
 } // namespace renderlab

@@ -415,6 +415,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         previousFrame = now;
 
         const bool sampleThisFrame = options.smoke && smokeFrames == options.frames - 1;
+        if (sampleThisFrame && options.receiverPose)
+            setReceiverPose(*gallery, *options.receiverPose, static_cast<float>(size.fbWidth) / size.fbHeight);
         if (panel && !sampleThisFrame) {
             panel->begin();
             if (geometry) handleCamera(window, geometry->camera, dragging);
@@ -462,7 +464,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
             if (lighting && !shadowMap) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
-            if (shadowMap) verifyShadow(assets);
+            if (options.receiverPose) verifyReceiverPixel(*gallery, hdr, *options.receiverPose);
+            else if (shadowMap) verifyShadow(assets);
             else if (environment) verifyIbl(assets, *environment);
             else if (gallery) {
                 if (mode == MaterialView::Metallic || mode == MaterialView::Roughness)
@@ -511,12 +514,13 @@ int runRenderer(const std::filesystem::path& assets, const Options& options) {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 #endif
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
-    if (options.benchmark) {
+    const bool fixedSize = options.benchmark || options.receiverPose;
+    if (fixedSize) {
         glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
     }
     using Window = std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)>;
-    Window window(glfwCreateWindow(options.benchmark ? benchmarkWidth : 1200, options.benchmark ? benchmarkHeight : 700, "PBR-RenderLab Material Lab", nullptr, nullptr), glfwDestroyWindow);
+    Window window(glfwCreateWindow(fixedSize ? benchmarkWidth : 1200, fixedSize ? benchmarkHeight : 700, "PBR-RenderLab Material Lab", nullptr, nullptr), glfwDestroyWindow);
     if (!window) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
     glfwMakeContextCurrent(window.get());
     if (glfwGetCurrentContext() != window.get()) throw std::runtime_error("Cannot make OpenGL context current");

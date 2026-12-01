@@ -329,7 +329,7 @@ void verifyGalleryData(const PbrScene& gallery, MaterialView mode, int width, in
     Checks checks;
     const auto vp = gallery.camera.projection(width,height)*gallery.camera.view();
     for (int row=0; row<5; ++row) for (int col=0; col<5; ++col) {
-        // Geometry placement is a fixture expectation independent of PbrScene's center() helper.
+        // The expected placement is independent of the production layout.
         const auto clip = vp*glm::vec4((col-2)*2.4f,(row-2)*2.4f,0,1);
         const auto pixel = (glm::vec2(clip)/clip.w*.5f+.5f)*glm::vec2(width,height);
         const auto expected = std::lround(255.*.25*(mode==MaterialView::Metallic?row:col));

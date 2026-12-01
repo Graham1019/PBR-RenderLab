@@ -28,6 +28,7 @@ int main(int argc, char* argv[]) {
                          "  --model PATH        Import a static glTF/GLB and select the assets scene\n"
                          "  --view MODE         Material view: lit, diffuse, specular, f0, base, metallic, roughness, ao, emissive, normal, mapped, uv\n"
                          "  --smoke             Draw and check pixels in a real OpenGL context\n"
+                         "  --receiver-pose POSE  With --scene pbr --shadow --smoke, check an orbit or zoom view of the single sphere and receiver\n"
                          "  --ibl               Bake and enable static environment light (ibl-diffuse, ibl-specular views)\n"
                          "  --shadow            Enable directional shadows and controls; --view shadow-depth previews the map\n"
                          "  --shadow-filter MODE  off, hard or pcf (default); --shadow-size N: 256/512/1024/2048\n"

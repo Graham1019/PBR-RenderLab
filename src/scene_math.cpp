@@ -11,6 +11,14 @@
 #include <stdexcept>
 
 namespace renderlab {
+namespace {
+void validateBounds(glm::vec3 low, glm::vec3 high) {
+    for (int axis = 0; axis < 3; ++axis) {
+        if (!(low[axis] >= -maxSceneCoordinate && low[axis] <= high[axis] && high[axis] <= maxSceneCoordinate))
+            throw std::invalid_argument("Unordered or out-of-range world bounds (+/-10000 m)");
+    }
+}
+} // namespace
 
 glm::mat4 Transform::model() const {
     for (int axis = 0; axis < 3; ++axis) {
@@ -44,11 +52,11 @@ glm::mat4 OrbitCamera::view() const {
 }
 
 float OrbitCamera::nearPlane() const {
-    return frameRadius_ > 0 ? std::max(0.01f * frameRadius_, distance_ - 1.25f * frameRadius_) : 0.1f;
+    return clipRadius_ > 0 ? std::max(0.01f * clipRadius_, distance_ - 1.25f * clipRadius_) : 0.1f;
 }
 
 float OrbitCamera::farPlane() const {
-    return frameRadius_ > 0 ? distance_ + 1.25f * frameRadius_ : 100.0f;
+    return clipRadius_ > 0 ? distance_ + 1.25f * clipRadius_ : 100.0f;
 }
 
 glm::mat4 OrbitCamera::projection(int width, int height) const {
@@ -89,10 +97,7 @@ void OrbitCamera::setHomeAngles(float yawDegrees, float pitchDegrees) {
 }
 
 double framingRadius(glm::vec3 low, glm::vec3 high) {
-    for (int axis = 0; axis < 3; ++axis) {
-        if (!(low[axis] >= -maxSceneCoordinate && low[axis] <= high[axis] && high[axis] <= maxSceneCoordinate))
-            throw std::invalid_argument("Unordered or out-of-range world bounds (+/-10000 m)");
-    }
+    validateBounds(low, high);
     const double radius = 0.5 * glm::length(glm::dvec3(high) - glm::dvec3(low));
     if (radius < 0.0001) throw std::invalid_argument("Scene bounding radius below 0.0001 m");
     // At the closest zoom even a near-vertical orbit needs a distinguishable horizontal offset.
@@ -111,11 +116,18 @@ void OrbitCamera::frameBounds(glm::vec3 low, glm::vec3 high, float aspect) {
     const double home = 1.07 * radius / std::sin(halfAngle);
     if (8 * home > radius * 1e6) throw std::invalid_argument("Aspect ratio exceeds float framing precision");
     target_ = glm::vec3(0.5 * (glm::dvec3(low) + glm::dvec3(high)));
-    frameRadius_ = static_cast<float>(radius);
+    clipRadius_ = static_cast<float>(radius);
     homeDistance_ = static_cast<float>(home);
     maxDistance_ = static_cast<float>(8 * home);
     minDistance_ = static_cast<float>(radius * 0.1);
     reset();
+}
+
+void OrbitCamera::includeClipBounds(glm::vec3 low, glm::vec3 high) {
+    validateBounds(low, high);
+    // The farthest AABB corner from the orbit target may use coordinates from both endpoints.
+    const auto cornerOffset = glm::max(target_ - low, high - target_);
+    clipRadius_ = std::max(clipRadius_, glm::length(cornerOffset));
 }
 
 } // namespace renderlab

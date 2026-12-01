@@ -90,6 +90,12 @@ Options parseOptions(std::span<const fs::path> args) {
             seen = true;
         } else if (flag == "--smoke") {
             options.smoke = true;
+        } else if (flag == "--receiver-pose") {
+            if (options.receiverPose || ++i == args.size()) throw std::invalid_argument("Expected one --receiver-pose POSE");
+            const auto pose = utf8Text(args[i]);
+            if (pose == "orbit") options.receiverPose = ReceiverPose::Orbit;
+            else if (pose == "zoom") options.receiverPose = ReceiverPose::Zoom;
+            else throw std::invalid_argument("--receiver-pose expects orbit or zoom");
         } else if (flag == "--shadow-size") {
             if (hasShadowSize || ++i == args.size()) throw std::invalid_argument("Expected one --shadow-size N");
             options.shadowSize = parseCount(args[i], flag);
@@ -160,7 +166,7 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("--warmup, --samples and --output require --benchmark");
     if (options.benchmark || options.memoryCheck) {
         if (hasScene || options.view || options.model || options.ibl || options.shadow || hasShadowSize ||
-            hasShadowFilter || hasExposure || !options.normalMap || options.capture || options.smoke || hasFrames ||
+            hasShadowFilter || hasExposure || !options.normalMap || options.capture || options.smoke || hasFrames || options.receiverPose ||
             (options.benchmark && options.memoryCheck))
             throw std::invalid_argument("Use the experiment or memory check with its fixed scene settings");
         if (options.benchmark) {
@@ -198,6 +204,9 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("--view and --ev require the assets or pbr scene");
     if (options.capture && !options.smoke)
         throw std::invalid_argument("--capture requires --smoke");
+    if (options.receiverPose && (!options.smoke || options.scene != Scene::Pbr || !options.shadow ||
+        options.view != "lit" || options.shadowPreview || options.ibl || hasShadowSize || hasShadowFilter || hasExposure))
+        throw std::invalid_argument("--receiver-pose requires a lit --scene pbr --shadow --smoke with default lighting and shadow settings");
     if (hasFrames && !options.smoke) {
         throw std::invalid_argument("--frames requires --smoke");
     }

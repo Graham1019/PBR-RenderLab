@@ -2,17 +2,26 @@
 
 #include "asset_gpu.hpp"
 #include "brdf_reference.hpp"
+#include "cli.hpp"
 #include "environment.hpp"
 #include "hdr.hpp"
+#include "pbr_scene.hpp"
 #include "shadow.hpp"
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/geometric.hpp>
+#include <glm/matrix.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace renderlab {
 namespace {
@@ -211,6 +220,81 @@ void checkOwnership(const std::filesystem::path& shaders, Checks& c) {
 }
 
 } // namespace
+
+void setReceiverPose(PbrScene& gallery, ReceiverPose pose, float aspect) {
+    gallery.setSingleSphere(true, aspect);
+    gallery.camera.reset();
+    if (pose == ReceiverPose::Orbit) {
+        gallery.camera.orbit(45, 0);
+    } else {
+        gallery.camera.orbit(-37, 5);
+        gallery.camera.zoom(1);
+    }
+}
+
+void verifyReceiverPixel(const PbrScene& gallery, const HdrTarget& hdr, ReceiverPose pose) {
+    Checks c;
+    c.require(glm::length(gallery.boundsLow() - glm::vec3(-2.3f, -2.3f, -1.6f)) < 1.e-5f &&
+              glm::length(gallery.boundsHigh() - glm::vec3(2.3f, 2.3f, 1.f)) < 1.e-5f,
+              "single-sphere receiver layout selected");
+    const auto& camera = gallery.camera;
+    const glm::dmat4 view(camera.view());
+    const glm::dmat4 vp = glm::dmat4(camera.projection(hdr.width(), hdr.height())) * view;
+    const glm::dvec3 probe = pose == ReceiverPose::Orbit ? glm::dvec3(-2.2, 2.0, -1.6) : glm::dvec3(2.05, -2.1, -1.6);
+    const auto clip = vp * glm::dvec4(probe, 1);
+    const glm::dvec3 ndc = glm::dvec3(clip) / clip.w;
+    c.require(clip.w > 0 && std::abs(ndc.x) < 1 && std::abs(ndc.y) < 1, "receiver probe in XY field of view");
+
+    // Intersect the ray through the selected pixel *center* with the actual board plane.
+    // A slanted board has a different depth at the rounded pixel than at the nominal probe.
+    const glm::dvec2 size(hdr.width(), hdr.height());
+    const glm::ivec2 pixel((glm::dvec2(ndc) + 1.) * .5 * size);
+    const glm::dvec2 pixelNdc = 2. * (glm::dvec2(pixel) + .5) / size - 1.;
+    const auto unprojected = glm::inverse(vp) * glm::dvec4(pixelNdc, 0, 1);
+    const glm::dvec3 eyePosition(camera.position());
+    const auto direction = glm::normalize(glm::dvec3(unprojected) / unprojected.w - eyePosition);
+    c.require(direction.z < 0 && eyePosition.z > probe.z, "receiver front face toward pixel");
+    const double path = (probe.z - eyePosition.z) / direction.z;
+    const auto hit = eyePosition + path * direction;
+    c.require(std::abs(hit.x) < 2.3 && std::abs(hit.y) < 2.3, "pixel inside single-sphere receiver");
+    const double closest = std::clamp(-glm::dot(eyePosition, direction), 0., path);
+    const double sphereDistance = glm::length(eyePosition + closest * direction);
+    c.require(sphereDistance > 1.01, "receiver pixel ray misses sphere");
+
+    const auto& sun = gallery.lights.directional;
+    const auto toSun = glm::normalize(-glm::dvec3(sun.direction));
+    c.require(glm::length(hit + std::max(0., -glm::dot(hit, toSun)) * toSun) > 1.01,
+              "receiver pixel outside sphere shadow");
+    constexpr reference::Surface board{Rgb(.32), 0, .85};
+    const glm::dvec3 normal(0, 0, 1), toEye = eyePosition - hit;
+    Rgb expected = reference::evaluate(board, normal, toEye, toSun).direct(Rgb(sun.color) * double(sun.intensity));
+    for (const auto& point : gallery.lights.points) {
+        if (!point.enabled) continue;
+        const auto toLight = glm::dvec3(point.position) - hit;
+        const auto incident = reference::pointIncident(Rgb(point.color), point.intensity, glm::length(toLight), point.minDistance);
+        expected += reference::evaluate(board, normal, toEye, toLight).direct(incident);
+    }
+    const auto hitClip = vp * glm::dvec4(hit, 1);
+    const double expectedDepth = .5 * (hitClip.z / hitClip.w + 1.);
+    float depth{};
+    std::array<float,4> rgba{};
+    hdr.bindRead();
+    glReadPixels(pixel.x, pixel.y, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
+    glReadPixels(pixel.x, pixel.y, 1, 1, GL_RGBA, GL_FLOAT, rgba.data());
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glReadBuffer(GL_BACK);
+    c.require(glGetError() == GL_NO_ERROR, "receiver attachment readback");
+    std::cout << std::setprecision(9) << "Receiver camera yaw=" << camera.yawDegrees() << " pitch=" << camera.pitchDegrees()
+              << " distance=" << camera.distance() << " near=" << camera.nearPlane() << " far=" << camera.farPlane()
+              << " probeNdc=" << ndc.x << ',' << ndc.y << ',' << ndc.z << " framebuffer=" << hdr.width() << 'x' << hdr.height()
+              << " pixel(bottom-left)=" << pixel.x << ',' << pixel.y << " boardHit=" << hit.x << ',' << hit.y << ',' << hit.z
+              << " sphereRayDistance=" << sphereDistance << " eyeDepth=" << hitClip.w << " expectedDepth=" << expectedDepth
+              << " depth=" << depth << " HDR=" << rgba[0] << ',' << rgba[1] << ',' << rgba[2] << '\n';
+    c.require(depth < 1.f && expectedDepth > 0. && expectedDepth < 1. && std::abs(depth - expectedDepth) < 2.e-5,
+              "receiver camera depth");
+    c.pixel("receiver camera HDR", Rgb(rgba[0], rgba[1], rgba[2]), expected);
+    std::cout << "Receiver camera assertions=" << c.count << " PASS\n";
+}
 
 void verifyShadow(const std::filesystem::path& assets) {
     const auto shaders=assets/"shaders";

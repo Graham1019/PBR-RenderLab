@@ -46,7 +46,7 @@ def suite(exe, output, temp):
     shader=bundle/"assets/shaders/material.frag"
     count=0
 
-    def run(label, args, expected_failure=None):
+    def run(label, args, expected_failure=None, success_marker="M5 shadow assertions="):
         nonlocal count
         command=[str(binary),"--smoke","--frames","2","--shadow",*args]
         result=subprocess.run(command,cwd=temp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
@@ -57,7 +57,7 @@ def suite(exe, output, temp):
         if expected_failure:
             if result.returncode!=1 or "Shadow assertion failed: "+expected_failure not in result.stdout:
                 raise RuntimeError(f"{label}: expected pixel rejection {expected_failure!r}; see {log}")
-        elif result.returncode or "M5 shadow assertions=" not in result.stdout or "smoke passed:" not in result.stdout:
+        elif result.returncode or success_marker not in result.stdout or "smoke passed:" not in result.stdout:
             raise RuntimeError(f"{label}: scene or hardware assertion failed; see {log}")
         print(f"{label}: PASS",flush=True)
 
@@ -67,6 +67,10 @@ def suite(exe, output, temp):
     run("gallery-depth",["--scene","pbr","--view","shadow-depth","--shadow-size","512",
                          "--capture",str(temp/"depth.ppm")])
     run("water-bottle",["--scene","assets","--view","lit","--ibl"])
+    for pose in ("orbit", "zoom"):
+        label = "receiver-" + pose
+        run(label, ["--scene", "pbr", "--receiver-pose", pose, "--capture", str(output/(label+".ppm"))],
+            success_marker="Receiver camera assertions=")
     evidence=compare_gallery(temp)
     (output/"gallery-comparison.txt").write_text(evidence+"\n",encoding="utf-8")
     print(evidence,flush=True)
