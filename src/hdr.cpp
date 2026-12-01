@@ -156,7 +156,7 @@ void HdrTarget::resize(int w, int h, GLenum fmt, bool temporal, bool history) {
 
     auto next = std::make_unique<Storage>();
     next->bytes = bytes;
-    {
+    try {
         AllocationBindings previous;
         glGenFramebuffers(1, &next->fbo);
         glGenRenderbuffers(1, &next->depth);
@@ -213,8 +213,23 @@ void HdrTarget::resize(int w, int h, GLenum fmt, bool temporal, bool history) {
                 glReadBuffer(GL_COLOR_ATTACHMENT0);
                 checkComplete("temporal resolve", w, h);
             }
-            if (glGetError() != GL_NO_ERROR) throw std::runtime_error("GL error allocating temporal history attachments");
+            if (const GLenum error = glGetError(); error != GL_NO_ERROR) {
+                std::ostringstream message;
+                message << "GL error allocating temporal history attachments: 0x" << std::hex << error;
+                throw std::runtime_error(message.str());
+            }
         }
+    } catch (const std::exception& failure) {
+        // AllocationBindings has restored the caller's framebuffer and bindings.
+        // Some drivers set an error on storage creation, then report zero dimensions.
+        // Collect those error flags here so the retained target can still be drawn.
+        const GLenum first = glGetError();
+        if (first == GL_NO_ERROR) throw;
+        std::ostringstream message;
+        message << failure.what() << "; allocation GL errors: 0x" << std::hex << first;
+        for (GLenum error = glGetError(); error != GL_NO_ERROR; error = glGetError())
+            message << ", 0x" << error;
+        throw std::runtime_error(message.str());
     }
     storage_ = std::move(next);
 }

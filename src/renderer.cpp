@@ -411,6 +411,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     constexpr int maxDrainFrames = 16;
     checkGl("Graphics initialization");
     Dimensions lastSize = dimensions(window);
+    float lastDrawableAspect = aspect;
     std::optional<Clock::time_point> previousFrame;
     auto lastDrawableTime = Clock::now();
     int smokeFrames = 0;
@@ -419,10 +420,10 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (glfwWindowShouldClose(window)) break;
         const Dimensions size = dimensions(window);
         const auto now = Clock::now();
-        if (gallery && gallery->temporalDemo() && lastSize.fbWidth > 0 && lastSize.fbHeight > 0 &&
-            size.fbWidth > 0 && size.fbHeight > 0 &&
-            (lastSize.fbWidth != size.fbWidth || lastSize.fbHeight != size.fbHeight)) {
-            gallery->camera.reframeAspect(float(lastSize.fbWidth)/lastSize.fbHeight, float(size.fbWidth)/size.fbHeight);
+        if (gallery && gallery->temporalDemo() && size.fbWidth > 0 && size.fbHeight > 0) {
+            const float nextAspect = float(size.fbWidth) / size.fbHeight;
+            if (lastDrawableAspect != nextAspect) gallery->camera.reframeAspect(lastDrawableAspect, nextAspect);
+            lastDrawableAspect = nextAspect;
         }
         if (size != lastSize) {
             std::cout << "window=" << size.width << 'x' << size.height
@@ -540,11 +541,9 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             if (rendered && !paused && (!frozen || step)) sceneTime += options.smoke || options.runFrames || benchmark || step
                 ? 1.0 / 60.0 : std::min(intervalMs.value_or(0.0) * .001, .1);
             gallery->setTime(sceneTime);
-            if (track) {
-                const double yaw = 16 * std::sin(.5 * sceneTime);
-                gallery->camera.orbit(static_cast<float>(yaw - previousTrackYaw), 0);
-                previousTrackYaw = yaw;
-            }
+            const double yaw = 16 * std::sin(.5 * sceneTime);
+            if (track) gallery->camera.orbit(static_cast<float>(yaw - previousTrackYaw), 0);
+            previousTrackYaw = yaw;
         }
         const int sample = drawn - options.warmup;
         const bool measuring = benchmark && sample >= 0 && sample < options.samples;
@@ -745,6 +744,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             return;
         }
     }
+    if (options.sequence) throw std::runtime_error("Window closed before sequence completed");
     if (benchmark) throw std::runtime_error("Window closed before benchmark completed");
     if (options.smoke) throw std::runtime_error("Window closed before smoke verification completed");
 }

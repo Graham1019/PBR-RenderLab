@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 
 WIDTH, HEIGHT = 320, 200
 SAMPLES, SCALE, CUT_INDEX = 32, 4, 24
@@ -20,8 +21,44 @@ def save_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
+def publish_receipt(path, value):
+    pending = path.with_suffix(".pending")
+    save_json(pending, value)
+    pending.replace(path)
+
+
+def validate_capture(directory, timeline, mode, scale):
+    rows = (directory / "frames.ndjson").read_text(encoding="utf-8").splitlines()
+    if len(rows) != SAMPLES:
+        raise ValueError(f"{directory}: captured {len(rows)} of {SAMPLES} frames")
+    w, h = WIDTH*scale, HEIGHT*scale
+    taa = mode in ("taa", "unclipped")
+    for i, line in enumerate(rows):
+        row = json.loads(line)
+        expected_time = 0 if timeline == "still" else i/60
+        if (row["index"] != i or (row["width"], row["height"]) != (w, h) or
+                abs(row["scene_time"] - expected_time) > 1e-9 or row["resolved"] != taa or
+                row["aa_mode"] != ("taa" if taa else "off") or (taa and row["clip"] != (mode == "taa"))):
+            raise ValueError(f"{directory}: wrong settings for frame {i}")
+        images = [("color", "pfm", "PF", "-1.0", 12), ("depth", "pfm", "Pf", "-1.0", 4)]
+        if taa:
+            images.append(("reason", "pgm", "P5", "255", 1))
+        for field, extension, magic, maximum, pixel_bytes in images:
+            name = f"frame-{i:06d}-{field}.{extension}"
+            header = f"{magic}\n{w} {h}\n{maximum}\n".encode("ascii")
+            path = directory / name
+            if row[field] != name or path.stat().st_size != len(header) + pixel_bytes*w*h:
+                raise ValueError(f"Incomplete or misidentified capture image: {path}")
+            with path.open("rb") as stream:
+                if stream.read(len(header)) != header:
+                    raise ValueError(f"Unexpected capture image format: {path}")
+
+
 def capture(exe, output):
     output.mkdir(parents=True, exist_ok=True)
+    binary_hash = sha256(exe)
+    shaders = exe.parent / "assets" / "shaders"
+    shader_hashes = {p.name: sha256(p) for p in sorted(shaders.iterdir()) if p.is_file()}
     for timeline in TIMELINES:
         for mode in MODES:
             name = f"{timeline}-{mode}"
@@ -34,20 +71,39 @@ def capture(exe, output):
             if mode == "unclipped":
                 args.append("--no-history-clip")
             receipt = output / f"{name}-run.json"
-            if receipt.is_file() and destination.is_dir():
-                existing = json.loads(receipt.read_text(encoding="utf-8"))
-                if existing["args"] == args and existing["exit"] == 0 and existing["exe_sha256"] == sha256(exe):
-                    continue
-            if destination.exists() or receipt.exists():
-                raise ValueError(f"Partial or different run at {destination}; choose a fresh output directory")
-            print("Capturing", name, flush=True)
             log = output / f"{name}.log"
+            identity = {"args": args, "exe_sha256": binary_hash, "shaders_sha256": shader_hashes}
+            if receipt.is_file():
+                existing = json.loads(receipt.read_text(encoding="utf-8"))
+                if any(existing.get(k) != v for k, v in identity.items()):
+                    raise ValueError(f"Different capture inputs at {destination}; choose a fresh output directory")
+                if existing.get("exit") == 0 and existing.get("complete") is True:
+                    try:
+                        validate_capture(destination, timeline, mode, size)
+                    except (OSError, ValueError, KeyError) as failure:
+                        print(f"Retrying incomplete capture: {failure}", flush=True)
+                    else:
+                        continue
+                # Only move files for this command and input identity. Preserve
+                # the failed attempt while making room for a fresh renderer directory.
+                saved = Path(tempfile.mkdtemp(prefix=f"incomplete-{name}-", dir=output))
+                for path in (destination, receipt, log):
+                    if path.exists():
+                        path.rename(saved / path.name)
+            if destination.exists() or log.exists():
+                raise ValueError(f"Unidentified previous run at {destination}; choose a fresh output directory")
+            print("Capturing", name, flush=True)
+            run = {**identity, "exit": None, "complete": False, "log": log.name}
+            publish_receipt(receipt, run)
             with log.open("xb") as stream:
                 result = subprocess.run(args, stdout=stream, stderr=subprocess.STDOUT, check=False)
-            save_json(receipt, {"args": args, "exit": result.returncode, "log": log.name,
-                                "exe_sha256": sha256(exe)})
+            run["exit"] = result.returncode
+            publish_receipt(receipt, run)
             if result.returncode:
                 raise RuntimeError(f"{name} failed with code {result.returncode}, see {log}")
+            validate_capture(destination, timeline, mode, size)
+            run["complete"] = True
+            publish_receipt(receipt, run)
 
 
 def sha256(path):
