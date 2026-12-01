@@ -7,13 +7,16 @@ layout(location = 3) in vec4 tangent;
 uniform mat4 uViewProjection;
 uniform mat4 uModel;
 uniform mat3 uNormalMatrix;
+out vec3 worldPosition;
 out vec3 worldNormal;
 out vec3 worldTangent;
 flat out float handedness;
 out vec2 uv0;
 
 void main() {
-    gl_Position = uViewProjection * uModel * vec4(position, 1.0);
+    vec4 world = uModel * vec4(position, 1.0);
+    worldPosition = world.xyz;
+    gl_Position = uViewProjection * world;
     worldNormal = uNormalMatrix * normal;
     worldTangent = mat3(uModel) * tangent.xyz;
     handedness = tangent.w;

@@ -2,12 +2,36 @@
 
 #include "asset.hpp"
 #include "gpu.hpp"
+#include "lighting.hpp"
 
 namespace renderlab {
 
 enum class MaterialView {
     BaseColor, Metallic, Roughness, Occlusion, Emissive, GeometricNormal,
-    MappedNormal, UV0, LinearBaseColor, Tangent, Bitangent, BaseAlpha
+    MappedNormal, UV0, LinearBaseColor, Tangent, Bitangent, BaseAlpha,
+    Lit, DirectDiffuse, DirectSpecular, F0
+};
+
+constexpr bool usesLightingPass(MaterialView mode) {
+    return mode == MaterialView::Lit || mode == MaterialView::DirectDiffuse || mode == MaterialView::DirectSpecular;
+}
+
+// The same material and light uniforms serve imported primitives, procedural spheres and probes.
+class MaterialProgram {
+public:
+    explicit MaterialProgram(const std::filesystem::path& shaderDir);
+    void begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
+               bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const;
+    void transform(const glm::mat4& model, const glm::mat3& normal) const;
+    void factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emissive, int textures) const;
+
+private:
+    ShaderProgram program_;
+    ShaderProgram::Uniform viewProjection_, model_, normal_, mode_, applyNormal_;
+    ShaderProgram::Uniform present_, baseColorFactor_, surface_, emissiveFactor_;
+    ShaderProgram::Uniform eye_, direction_, directionalRGB_;
+    struct PointUniforms { ShaderProgram::Uniform positionNear, rgb; };
+    std::vector<PointUniforms> points_;
 };
 
 class Texture2D {
@@ -32,7 +56,8 @@ class AssetGpu {
 public:
     AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset);
     void draw(const glm::mat4& view, const glm::mat4& projection,
-              MaterialView mode, bool normalMapEnabled = true) const;
+              MaterialView mode, bool normalMapEnabled = true,
+              const Lighting& lights = {}, glm::vec3 eye = {}) const;
     std::size_t textureCount() const { return textures_.size(); }
 
 private:
@@ -52,9 +77,7 @@ private:
         glm::mat3 normal;
         std::size_t mesh;
     };
-    ShaderProgram program_;
-    ShaderProgram::Uniform viewProjection_, model_, normal_, mode_, applyNormal_;
-    ShaderProgram::Uniform present_, baseColorFactor_, surface_, emissiveFactor_;
+    MaterialProgram program_;
     std::vector<Texture2D> textures_;
     std::vector<Material> materials_;
     std::vector<std::vector<Primitive>> meshes_;

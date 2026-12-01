@@ -43,7 +43,8 @@ renderlab_target_defaults(renderlab_import)
 
 add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
     src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
-    src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp)
+    src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp
+    src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp)
 renderlab_target_defaults(renderlab_renderer)
 target_compile_definitions(renderlab_renderer PRIVATE
     GLFW_INCLUDE_NONE
@@ -76,12 +77,14 @@ add_dependencies(pbr_renderlab renderlab_assets)
 
 if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-        add_executable(renderlab_window_close tests/window_close_macos.mm)
-        set_target_properties(renderlab_window_close PROPERTIES OBJCXX_STANDARD 20
-            OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}")
-        target_compile_options(renderlab_window_close PRIVATE -Wall -Wextra -Wpedantic -fobjc-arc)
-        target_link_libraries(renderlab_window_close PRIVATE renderlab_renderer "-framework Cocoa")
-        add_dependencies(renderlab_window_close renderlab_assets)
+        foreach(probe IN ITEMS window_close window_resize)
+            add_executable(renderlab_${probe} tests/${probe}_macos.mm)
+            set_target_properties(renderlab_${probe} PROPERTIES OBJCXX_STANDARD 20
+                OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}")
+            target_compile_options(renderlab_${probe} PRIVATE -Wall -Wextra -Wpedantic -fobjc-arc)
+            target_link_libraries(renderlab_${probe} PRIVATE renderlab_renderer "-framework Cocoa")
+            add_dependencies(renderlab_${probe} renderlab_assets)
+        endforeach()
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_executable(renderlab_asset_tests tests/asset_tests.cpp)
@@ -91,6 +94,10 @@ if(BUILD_TESTING)
     add_test(NAME asset.rejections COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/asset_rejections.py" $<TARGET_FILE:renderlab_asset_tests>
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/models/diagnostic/diagnostic.gltf")
+    add_executable(renderlab_brdf_tests tests/brdf_tests.cpp)
+    renderlab_target_defaults(renderlab_brdf_tests)
+    target_link_libraries(renderlab_brdf_tests PRIVATE renderlab_geometry)
+    add_test(NAME pbr.math COMMAND renderlab_brdf_tests)
     add_executable(renderlab_geometry_tests tests/geometry_tests.cpp)
     renderlab_target_defaults(renderlab_geometry_tests)
     target_link_libraries(renderlab_geometry_tests PRIVATE renderlab_geometry)

@@ -1,0 +1,113 @@
+Tested source: 38ce0720824f12fec19554f4cfe2b423f20122eb
+Apple M5 Pro / macOS 26.7.3 arm64 / GL 4.1 Metal - 90.5 Core / GLSL 4.10
+GPU process stdout extracts; the byte tolerances and absolute+relative tolerances are enforced by the production-app smoke probes.
+
+CONFIG debug
+89d7103dfdc511d74814b13b900c9a4d4b949f08d913305efcc496af50b3c95e
+HDR 2400x1400 RGBA32F depthBits=32
+M3 gallery foreground pixels=421396 peak=1873.76 above-one pixels=13850 depthHash=13115474350632653231 display assertions=3
+dielectric diffuse measured=(0.152709961,0.152709961,0.152709961) expected=(0.152788745,0.152788745,0.152788745) abs=2e-05 rel=0.002
+dielectric specular measured=(0.0509033203,0.0509033203,0.0509033203) expected=(0.0509295818,0.0509295818,0.0509295818) abs=2e-05 rel=0.002
+dielectric combined measured=(0.203613281,0.203613281,0.203613281) expected=(0.203718327,0.203718327,0.203718327) abs=2e-05 rel=0.002
+dielectric F0 measured=(0.0399780273,0.0399780273,0.0399780273) expected=(0.04,0.04,0.04) abs=2e-05 rel=0.002
+conductor diffuse measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+conductor specular measured=(0.636230469,0.636230469,0.636230469) expected=(0.636619772,0.636619772,0.636619772) abs=2e-05 rel=0.002
+unclipped HDR peak r=0 measured=(397.75,397.75,397.75) expected=(397.887358,397.887358,397.887358) abs=2e-05 rel=0.002
+r=0.1 peak measured=(397.75,397.75,397.75) expected=(397.887358,397.887358,397.887358) abs=2e-05 rel=0.002
+asymmetric Smith specular measured=(0.0388793945,0.0182189941,0.0129470825) expected=(0.0389045613,0.0182300434,0.012951443) abs=2e-05 rel=0.002
+mixed metal combined measured=(0.0725708008,0.0322570801,0.02003479) expected=(0.0725865271,0.0322863186,0.0200390357) abs=2e-05 rel=0.002
+mixed metal F0 measured=(0.303955078,0.115966797,0.0679931641) expected=(0.304,0.116,0.068) abs=2e-05 rel=0.002
+back light measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+back view measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+coincident camera measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+near-zero half vector measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+no lights measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+translated parallel light measured=(0.203613281,0.203613281,0.203613281) expected=(0.203718327,0.203718327,0.203718327) abs=2e-05 rel=0.002
+point distance 1 measured=(0.203613281,0.152709961,0.101806641) expected=(0.203718327,0.152788745,0.101859164) abs=2e-05 rel=0.002
+point distance 2 measured=(0.0509033203,0.0381774902,0.0254516602) expected=(0.0509295818,0.0381971863,0.0254647909) abs=2e-05 rel=0.002
+point near floor measured=(3.2578125,2.44335938,1.62890625) expected=(3.25949323,2.44461993,1.62974662) abs=2e-05 rel=0.002
+coincident point measured=(0,0,0) expected=(0,0,0) abs=2e-05 rel=0.002
+five lights sum measured=(0.303222656,0.387939453,0.472900391) expected=(0.303402523,0.388179359,0.472956184) abs=2e-05 rel=0.002
+grazing float32 measured=(79571.7891,79571.7891,79571.7891) expected=(79573.4934,79573.4934,79573.4934) abs=2e-05 rel=0.002
+imported textured normal on measured=(0.118774414,0.0526733398,0.138671875) expected=(0.118818943,0.0526668628,0.138661791) abs=0.0006 rel=0.004
+imported textured normal off measured=(0.130493164,0.0541687012,0.146118164) expected=(0.130603489,0.0541823015,0.146112176) abs=0.0006 rel=0.004
+all off glTF emissive measured=(0.107910156,0.0512695312,0.131713867) expected=(0.10793025,0.0512694584,0.131778781) abs=0.0006 rel=0.004
+AO strength zero invariant measured=(0.118774414,0.0526733398,0.138671875) expected=(0.118818943,0.0526668628,0.138661791) abs=0.0006 rel=0.004
+extreme normalScale mapped measured=(0.502929688,1.06692314e-05,0.5) expected=(0.503267904,1.0679311e-05,0.5) abs=0.0006 rel=0.002
+extreme normalScale lit measured=(0.14453125,0.0559997559,0.154907227) expected=(0.144629705,0.0559998214,0.154984668) abs=0.0006 rel=0.004
+neutral normal fallback measured=(0.5,0.5,1) expected=(0.5,0.5,1) abs=2e-05 rel=0.002
+presentation input HDR measured=(1,1,1) expected=(1,1,1) abs=2e-05 rel=0.002
+default framebuffer RGB bits=8,8,8 attachment encoding=linear FRAMEBUFFER_SRGB=disabled
+display HDR 1 EV 0 measured=(188,188,188) expected=(188,188,188) abs=1 rel=0
+presentation input HDR measured=(2,2,2) expected=(2,2,2) abs=2e-05 rel=0.002
+display HDR 2 EV 0 measured=(213,213,213) expected=(213,213,213) abs=1 rel=0
+presentation input HDR measured=(1,1,1) expected=(1,1,1) abs=2e-05 rel=0.002
+display HDR 1 EV 1 measured=(213,213,213) expected=(213,213,213) abs=1 rel=0
+presentation input HDR measured=(0.00100040436,0.00100040436,0.00100040436) expected=(0.00100000005,0.00100000005,0.00100000005) abs=2e-05 rel=0.002
+display low linear segment measured=(3,3,3) expected=(3,3,3) abs=1 rel=0
+presentation input HDR measured=(0.00400161743,0.00400161743,0.00400161743) expected=(0.00400000019,0.00400000019,0.00400000019) abs=2e-05 rel=0.002
+display low power segment measured=(13,13,13) expected=(13,13,13) abs=1 rel=0
+presentation input HDR measured=(2,2,2) expected=(2,2,2) abs=2e-05 rel=0.002
+display HDR 2 EV -2 measured=(156,156,156) expected=(156,156,156) abs=1 rel=0
+presentation input HDR measured=(2,2,2) expected=(2,2,2) abs=2e-05 rel=0.002
+display clamp control measured=(255,255,255) expected=(255,255,255) abs=1 rel=0
+M3 numerical assertions=60
+default back redBits=8 encoding=linear component=UNORM GL_FRAMEBUFFER_SRGB=off
+M3 HDR resource/state assertions=22 PASS
+assets-lit M3 asset foreground pixels=390591 peak=8.86878 above-one pixels=12539 depthHash=14804180940001342302 display assertions=2
+assets-lit-flat M3 asset foreground pixels=390591 peak=8.94896 above-one pixels=12982 depthHash=14804180940001342302 display assertions=2
+WaterBottle A/B top-left pixel coordinates, size=(2400, 1400), depthHash=14804180940001342302, foreground=390591, changed samples (stride=4, delta>=5)=7814, examples (x,y,on,off)=[(1164, 157, (51, 14, 13), (46, 12, 12)), (1168, 157, (51, 14, 13), (46, 12, 11)), (1172, 157, (52, 14, 13), (45, 12, 11))]
+wrong-alpha | dielectric specular measured=(0.0127258301,0.0127258301,0.0127258301) expected=(0.0509295818,0.0509295818,0.0509295818) abs=2e-05 rel=0.002 | M3 assertion 2 FAIL: dielectric specular | exit=1
+uncorrelated-smith | asymmetric Smith specular measured=(0.0296478271,0.0138931274,0.00986480713) expected=(0.0389045613,0.0182300434,0.012951443) abs=2e-05 rel=0.002 | M3 assertion 9 FAIL: asymmetric Smith specular | exit=1
+metal-diffuse | conductor diffuse measured=(0.0795288086,0.0795288086,0.0795288086) expected=(0,0,0) abs=2e-05 rel=0.002 | M3 assertion 5 FAIL: conductor diffuse | exit=1
+wrong-distance | point distance 2 measured=(0.101806641,0.0763549805,0.0509033203) expected=(0.0509295818,0.0381971863,0.0254647909) abs=2e-05 rel=0.002 | M3 assertion 19 FAIL: point distance 2 | exit=1
+clipped-hdr | unclipped HDR peak r=0 measured=(1,1,1) expected=(397.887358,397.887358,397.887358) abs=2e-05 rel=0.002 | M3 assertion 7 FAIL: unclipped HDR peak r=0 | exit=1
+ao-on-direct | imported textured normal on measured=(0.116088867,0.0523071289,0.136962891) expected=(0.118818943,0.0526668628,0.138661791) abs=0.0006 rel=0.004 | M3 assertion 26 FAIL: imported textured normal on | exit=1
+missing-encoding | display HDR 1 EV 0 measured=(128,128,128) expected=(188,188,188) abs=1 rel=0 | M3 assertion 36 FAIL: display HDR 1 EV 0 | exit=1
+double-encoding | display HDR 1 EV 0 measured=(223,223,223) expected=(188,188,188) abs=1 rel=0 | M3 assertion 36 FAIL: display HDR 1 EV 0 | exit=1
+Window probe:
+window=1200x700 framebuffer=2400x1400
+HDR 2400x1400 RGBA32F depthBits=32
+window=830x540 framebuffer=1660x1080
+HDR 1660x1080 RGBA32F depthBits=32
+window=iconified
+window=restored
+window=960x620 framebuffer=1920x1240
+HDR 1920x1240 RGBA32F depthBits=32
+exit=window-close
+macOS HDR resize, miniaturize, restore and close PASS
+fitted-camera imported fixture pixels=6 PASS
+M2 material/scene assertions=53 ownership assertions=77
+
+CONFIG release
+454149a7021fda998c6fd76d5d5e82c00dad0fad93de3715faffb556be464166
+HDR 2400x1400 RGBA32F depthBits=32
+M3 gallery foreground pixels=421396 peak=1873.76 above-one pixels=13850 depthHash=11739703488079722281 display assertions=3
+default framebuffer RGB bits=8,8,8 attachment encoding=linear FRAMEBUFFER_SRGB=disabled
+M3 numerical assertions=60
+default back redBits=8 encoding=linear component=UNORM GL_FRAMEBUFFER_SRGB=off
+M3 HDR resource/state assertions=22 PASS
+assets-lit M3 asset foreground pixels=390591 peak=8.86878 above-one pixels=12539 depthHash=18120520594123340693 display assertions=2
+assets-lit-flat M3 asset foreground pixels=390591 peak=8.94896 above-one pixels=12982 depthHash=18120520594123340693 display assertions=2
+WaterBottle A/B top-left pixel coordinates, size=(2400, 1400), depthHash=18120520594123340693, foreground=390591, changed samples (stride=4, delta>=5)=7814, examples (x,y,on,off)=[(1164, 157, (51, 14, 13), (46, 12, 12)), (1168, 157, (51, 14, 13), (46, 12, 11)), (1172, 157, (52, 14, 13), (45, 12, 11))]
+wrong-alpha | dielectric specular measured=(0.0127258301,0.0127258301,0.0127258301) expected=(0.0509295818,0.0509295818,0.0509295818) abs=2e-05 rel=0.002 | M3 assertion 2 FAIL: dielectric specular | exit=1
+uncorrelated-smith | asymmetric Smith specular measured=(0.0296478271,0.0138931274,0.00986480713) expected=(0.0389045613,0.0182300434,0.012951443) abs=2e-05 rel=0.002 | M3 assertion 9 FAIL: asymmetric Smith specular | exit=1
+metal-diffuse | conductor diffuse measured=(0.0795288086,0.0795288086,0.0795288086) expected=(0,0,0) abs=2e-05 rel=0.002 | M3 assertion 5 FAIL: conductor diffuse | exit=1
+wrong-distance | point distance 2 measured=(0.101806641,0.0763549805,0.0509033203) expected=(0.0509295818,0.0381971863,0.0254647909) abs=2e-05 rel=0.002 | M3 assertion 19 FAIL: point distance 2 | exit=1
+clipped-hdr | unclipped HDR peak r=0 measured=(1,1,1) expected=(397.887358,397.887358,397.887358) abs=2e-05 rel=0.002 | M3 assertion 7 FAIL: unclipped HDR peak r=0 | exit=1
+ao-on-direct | imported textured normal on measured=(0.116088867,0.0523071289,0.136962891) expected=(0.118818943,0.0526668628,0.138661791) abs=0.0006 rel=0.004 | M3 assertion 26 FAIL: imported textured normal on | exit=1
+missing-encoding | display HDR 1 EV 0 measured=(128,128,128) expected=(188,188,188) abs=1 rel=0 | M3 assertion 36 FAIL: display HDR 1 EV 0 | exit=1
+double-encoding | display HDR 1 EV 0 measured=(223,223,223) expected=(188,188,188) abs=1 rel=0 | M3 assertion 36 FAIL: display HDR 1 EV 0 | exit=1
+Window probe:
+window=1200x700 framebuffer=2400x1400
+HDR 2400x1400 RGBA32F depthBits=32
+window=830x540 framebuffer=1660x1080
+HDR 1660x1080 RGBA32F depthBits=32
+window=iconified
+window=restored
+window=960x620 framebuffer=1920x1240
+HDR 1920x1240 RGBA32F depthBits=32
+exit=window-close
+macOS HDR resize, miniaturize, restore and close PASS
+fitted-camera imported fixture pixels=6 PASS
+M2 material/scene assertions=53 ownership assertions=77

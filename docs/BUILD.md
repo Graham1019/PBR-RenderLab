@@ -55,7 +55,7 @@ bin/<配置>/
   pbr_renderlab[.exe]
   renderlab_window_close        # macOS 测试构建
   assets/
-    shaders/{triangle,geometry,material}.{vert,frag}
+    shaders/{triangle,geometry,material,present}.{vert,frag}
     models/WaterBottle/{WaterBottle.glb,CC0-1.0.txt,Upstream-README.md}
     models/diagnostic/          # glTF、GLB、BIN、PNG、JPEG
     licenses/                   # 链接和编入应用的第三方组件的许可
@@ -73,16 +73,20 @@ asset_root="$PWD/assets"
 | 参数 | 行为 |
 | --- | --- |
 | `--scene geometry` | 无参数启动时的默认场景。地面、立方体、球体和椭球，可切换 Unlit、World Normal、Linear Depth。 |
+| `--scene pbr` | 固定正视相机下的 5×5 材质球阵列，面板可切换可编辑单球。 |
 | `--scene triangle` | M0 彩色三角形。 |
 | `--scene assets` | 加载随附的 WaterBottle。Model 下拉菜单可切换至确定性样本。 |
 | `--model PATH` | 从文件导入支持子集的 glTF/GLB。相对文件名从当前工作目录解析。自动选择 assets 场景。 |
-| `--view MODE` | 指定初始材质视图。支持 `base`、`metallic`、`roughness`、`ao`、`emissive`、`normal`、`mapped`、`uv`，自动选择 assets 场景。 |
+| `--view MODE` | 指定初始材质视图。支持 `lit`、`diffuse`、`specular`、`f0`、`base`、`metallic`、`roughness`、`ao`、`emissive`、`normal`、`mapped`、`uv`，可与 `--scene pbr` 搭配，省略场景时选择 assets。 |
+| `--ev VALUE` | 光照初始曝光，默认 0，范围 [−4,4]。 |
+| `--no-normal-map` | 以关闭法线贴图的状态启动 assets 场景，保留面板开关。 |
+| `--capture FILE.ppm` | 配合 smoke，在末帧从默认后缓冲保存展示场景，先于 UI 和测试夹具。使用单独的输出文件。 |
 | `--assets DIRECTORY` | 覆盖同级资源目录。相对路径从启动目录解析，含空格或中文的路径使用引号。 |
 | `--smoke` | 在真实窗口的最后一帧于交换前采样。triangle 验证插值色，geometry 验证深度和法线，assets 验证展示画面、材质夹具与所有权。 |
 | `--frames N` | 指定 smoke 的绘制帧数，默认 3，N 为正整数。提前关窗会报错并返回失败。 |
 | `--help` | 打印参数并退出。 |
 
-在 geometry 或 assets 面板外按住右键环绕、滚轮缩放，按 R 或单击 Reset camera 重置。assets 的 View 下拉菜单切换八种视图，Enable normal map 控制贴图参与计算，Material inputs 展开材质因子、贴图尺寸与颜色语义。Escape 和系统关闭按钮均可退出。[运行和人工验收](validation/M2.md)
+在 geometry 或 assets 面板外按住右键环绕、滚轮缩放，按 R 或单击 Reset camera 重置。assets 的 View 下拉菜单切换材质与光照视图，Enable normal map 控制贴图参与计算，Material inputs 展开材质因子、贴图尺寸与颜色语义。Escape 和系统关闭按钮均可退出。[运行和人工验收](validation/M2.md)
 
 ### 运行 CPU 测试和完整实机回归
 
@@ -98,6 +102,25 @@ python3 tests/run_gpu_checks.py build/mac-release/bin/Release/pbr_renderlab --ou
 矩阵显式启动 triangle 与 geometry，包括原有的编译、链接、错误深度及错误世界法线负例。assets 正例分别启动实际模型及确定性 GLB。GLB 使用展示相机的真实透视投影读取六个已知颜色点，再使用固定矩阵检查独立材质像素。其他进程替换临时副本中的 shader，检测 G/B 对调、UV 翻转、忽略手性及过早归一化。报告分别统计进程和进程内断言。[驱动脚本](../tests/run_gpu_checks.py) · [窗口关闭探针](../tests/window_close_macos.mm) · [M2 验证](validation/M2.md)
 
 在有 OpenGL 4.1 Core 桌面和硬件的 Windows 主机上，可把首个参数换成 `build/windows-vs2022/bin/Release/pbr_renderlab.exe`。GitHub Actions 在 macOS 和 Windows 上执行构建与 CPU 测试。Windows 真机 GPU 运行状态为 **Not run**。
+
+## M3 实机回归与画面捕获
+
+在同一桌面图形会话中依次运行以下命令。第一个驱动保留 M0–M2 的全部进程，第二个驱动核对 BRDF、HDR、场景输入和显示像素，并只在临时复制的 Shader 上注入故障。输出目录按配置分开。M3 的 `pbr.math` 随 CTest 在无窗口环境执行。
+
+```sh
+for config in Debug Release; do
+    preset=$(printf '%s' "$config" | tr '[:upper:]' '[:lower:]')
+    exe="build/mac-$preset/bin/$config/pbr_renderlab"
+    python3 tests/run_gpu_checks.py "$exe" --output "build/m3-evidence/$preset/history"
+    python3 tests/run_pbr_checks.py "$exe" --output "build/m3-evidence/$preset/pbr"
+done
+
+app=./build/mac-debug/bin/Debug/pbr_renderlab
+"$app" --scene pbr --view specular --ev 0 --smoke --frames 3 --capture /tmp/pbr-specular.ppm
+"$app" --scene assets --view lit
+```
+
+macOS 测试目录还包含 `renderlab_window_resize`。它调整自身窗口，执行 AppKit 最小化、恢复和系统关闭。各配置记录的进程数、断言数和用户人工验收在 [M3 验证](validation/M3.md)。
 
 ## 故障定位
 

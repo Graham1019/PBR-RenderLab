@@ -21,13 +21,17 @@ display(x) = 12.92 × x                         (x ≤ 0.0031308)
            = 1.055 × x^(1 / 2.4) − 0.055       (x > 0.0031308)
 ```
 
-Metallic、Roughness、AO 和 UV0 直接输出数据值。UV0 用 R/G 显示 UV 的小数部分。世界法线、切线和副切线用 0.5 × direction + 0.5 编码到 RGB。LinearBaseColor 直接写入线性 RGB，BaseAlpha 将线性 alpha 复制到三个颜色通道，便于在 OPAQUE 的普通窗口中读回。例如 byte 128 经 sRGB RGB 采样为约 0.216，经未编码的线性诊断输出约为 byte 55。同一字节作为线性数据时约为 0.502，读回约为 byte 128。M2 只显示材质输入，直接光照、HDR 和曝光属于后续阶段。
+Metallic、Roughness、AO 和 UV0 直接输出数据值。UV0 用 R/G 显示 UV 的小数部分。世界法线、切线和副切线用 0.5 × direction + 0.5 编码到 RGB。LinearBaseColor 直接写入线性 RGB，BaseAlpha 将线性 alpha 复制到三个颜色通道，便于在 OPAQUE 的普通窗口中读回。例如 byte 128 经 sRGB RGB 采样为约 0.216，经未编码的线性诊断输出约为 byte 55。同一字节作为线性数据时约为 0.502，读回约为 byte 128。F0 直接输出三个线性反射率分量。这些数据视图均绕过场景曝光。
+
+## M3 光照使用的分量
+
+Lit、Direct Diffuse、Direct Specular 都使用上述底色、m、r、世界位置和贴图法线。原始 r 出现在 Roughness 视图，参与 BRDF 的 rEff 有 0.1 下限。Lit 的 HDR 值由直接漫反射、直接镜面和表面 Emissive 相加得到。AO 单独保留为材质输入，供诊断及 M4 计划中的间接光照使用。关闭所有灯时，Lit 仅显示经曝光和色调映射的 Emissive。Emissive 材质预览始终显示自发光输入本身。展厅、导入模型和测试夹具使用同一套材质着色器。[BRDF 公式和取值范围](PBR_MODEL.md) · [HDR 与显示](HDR_PIPELINE.md)
 
 ## 切线与非均匀缩放
 
 顶点保留 glTF 的 tangent.xyz 和手性 tangent.w。需要法线贴图但缺少切线时由 MikkTSpace 生成，角点有不同基时保留各自的顶点属性。世界变换的线性部分记为 L。顶点阶段传递 inverse-transpose(L) × normal 和 L × tangent.xyz，保留长度，将两个方向交给光栅器作透视正确插值。手性在每个三角形内固定。UV 退化且由导入器标记为降级的面使用独立角点和内部手性 0，贴图法线视图直接返回几何法线。此时副切线诊断取 cross(N,T) 便于显示单位轴。内部标记由导入器产生，源 glTF 的 TANGENT.w 仍要求为 ±1。[顶点着色器](../assets/shaders/material.vert)
 
-片段先将插值后的法线归一化为 N，然后计算 T = normalize(t − N × dot(N,t))，B = cross(N,T) × tangent.w。对于无源切线且默认方向恰好平行于 N 的诊断几何，着色器从不平行的参考轴构造可视化切向。正交 TBN 定义了缩放后表面的局部坐标架。非均匀缩放时，此方法保持几何法线与表面切平面的关系。任意仿射变换下的微表面斜率传输超出这个约定。
+片段先将插值后的法线归一化为 N，然后计算 T = normalize(t − N × dot(N,t))，B = cross(N,T) × tangent.w。对于无源切线且默认方向恰好平行于 N 的诊断几何，着色器从不平行的参考轴构造可视化切向。正交 TBN 定义了缩放后表面的局部坐标架。非均匀缩放时，此方法保持几何法线与表面切平面的关系。对极端但有限的 normalScale，片段以正比例缩放后的切线空间向量求单位方向，保护大值与零向量。任意仿射变换下的微表面斜率传输超出这个约定。[阈值和回退条件](PBR_MODEL.md#数值边界)
 
 ## 上传、共享与析构
 

@@ -41,6 +41,8 @@ void checkDiagnostic(const AssetData& data) {
     near(root.world[3], {.125f, .2f, 0}, "Root TRS translation");
     near(main.local[3], {-.125f, -.1f, 0}, "Local child TRS");
     near(main.world[3], {0, .1f, 0}, "Composed child transform");
+    near(data.worldLow, {-.9f, -.5f, 0}, "Selected scene lower world bound");
+    near(data.worldHigh, {.9f, .88f, 0}, "Selected scene upper world bound includes the raised instance");
     near(miniature.world * glm::vec4(1, 2, 3, 1), {.2f, 1.2f, .6f}, "Parent times child matrix");
 
     const auto& primitives = data.meshes.front().primitives;
