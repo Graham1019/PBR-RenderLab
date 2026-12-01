@@ -88,6 +88,8 @@ Options parseOptions(std::span<const fs::path> args) {
             if (count > 100000) throw std::invalid_argument(flag + " exceeds 100000 frames");
             (flag == "--warmup" ? options.warmup : options.samples) = count;
             seen = true;
+        } else if (flag == "--no-history-clip") {
+            options.historyClip = false;
         } else if (flag == "--taa" || flag == "--aa") {
             if (hasAA) throw std::invalid_argument("Choose one AA mode");
             hasAA = true;
@@ -204,7 +206,7 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
-    const bool customTimeline = options.sequence || options.cutFrame || hasAA || options.still || options.cameraTrack || options.runFrames ||
+    const bool customTimeline = !options.historyClip || options.sequence || options.cutFrame || hasAA || options.still || options.cameraTrack || options.runFrames ||
         options.pixelWidth || options.temporalView != TemporalView::Color;
     if (customTimeline && (options.memoryCheck || options.benchmark || options.receiverPose))
         throw std::invalid_argument("Experiment and receiver fixtures use fixed settings");
@@ -235,6 +237,10 @@ Options parseOptions(std::span<const fs::path> args) {
     if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
     if (!hasAA && options.scene == Scene::Temporal) options.aa = AaMode::Taa;
     if (!hasScene && hasAA && !options.model && !options.view) options.scene = Scene::Pbr;
+    if (options.temporalView == TemporalView::Rejection && options.aa != AaMode::Taa)
+        throw std::invalid_argument("The history rejection preview requires TAA");
+    if (!options.historyClip && options.aa != AaMode::Taa)
+        throw std::invalid_argument("--no-history-clip requires TAA");
     if (options.aa != AaMode::Off && !options.view) options.view = "lit";
     const bool materialScene = options.scene == Scene::Pbr || options.scene == Scene::Assets || options.scene == Scene::Temporal;
     if (options.sequence && (options.scene != Scene::Temporal || !options.runFrames ||

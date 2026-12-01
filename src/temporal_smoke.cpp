@@ -375,4 +375,59 @@ void verifyTemporalReprojection(const std::filesystem::path& assets) {
     std::cout << "T3 numerical reprojection assertions=" << probe.assertions << std::endl;
 }
 
+
+void verifyTemporalClip(const std::filesystem::path& assets) {
+    Probe probe(assets, true);
+    probe.stage = "T4";
+    TemporalResolver resolver(assets / "shaders");
+    TemporalFrame frame;
+    const auto plane = sheet(false);
+    State full;
+    full.model = glm::scale(identity, {2.f,2.f,1.f});
+
+    auto seed = [&](std::array<float,4> color) {
+        probe.draw(plane, frame, full, true);
+        clearRadiance(color);
+        resolver.draw(probe.target, frame, .75f, true);
+        probe.target.commitHistory();
+        frame.commit();
+        probe.draw(plane, frame, full, false);
+    };
+    auto patch = [&](int x, int y, std::array<float,4> color) {
+        glBindTexture(GL_TEXTURE_2D, probe.target.color());
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, 1, 1, GL_RGBA, GL_FLOAT, color.data());
+        glBindTexture(GL_TEXTURE_2D, 0);
+    };
+
+    seed({100000,1,40,1});
+    clearRadiance({100000,10,4,1});
+    patch(center-1, center+1, {99995,9,2,1});
+    patch(center+1, center-1, {100005,20,6,1});
+
+    // Both resolves use the same previous frame, input samples, depth and motion.
+    // The second draw overwrites the uncommitted *destination*, never the source.
+    resolver.draw(probe.target, frame, .75f, false);
+    auto result = resolvedPixel(probe.target);
+    probe.expect("unclipped green", result.color[1], 3.25);
+    probe.expect("unclipped blue", result.color[2], 31);
+    resolver.draw(probe.target, frame, .75f, true);
+    result = resolvedPixel(probe.target);
+    probe.expect("clipped accepted", result.reason, 0);
+    probe.expect("strong HDR red retained", result.color[0], 100000, .02);
+    probe.expect("independent green lower bound", result.color[1], 9.25);
+    probe.expect("independent blue upper bound", result.color[2], 5.5);
+
+    seed({500000,20,18,1});
+    clearRadiance({70000,-.25f,.75f,1});
+    // An opposite-corner outlier must not enter the lower-left 3x3 box.
+    patch(side-1, side-1, {500000,20,18,1});
+    resolver.draw(probe.target, frame, .75f, true);
+    result = resolvedPixel(probe.target, 0, 0);
+    probe.expect("edge accepted", result.reason, 0);
+    probe.expect("edge constant HDR above half", result.color[0], 70000, .02);
+    probe.expect("signed zero-range green", result.color[1], -.25);
+    probe.expect("zero-range blue", result.color[2], .75);
+    std::cout << "T4 numerical clip assertions=" << probe.assertions << std::endl;
+}
+
 } // namespace renderlab

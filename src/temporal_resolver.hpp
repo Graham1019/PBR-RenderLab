@@ -15,7 +15,7 @@ public:
 
 private:
     ShaderProgram program_, reasons_;
-    ShaderProgram::Uniform valid_, weight_, jitter_;
+    ShaderProgram::Uniform valid_, weight_, jitter_, clip_;
     VertexArray triangle_;
 };
 

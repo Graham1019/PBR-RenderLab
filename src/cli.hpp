@@ -19,6 +19,7 @@ struct Options {
     bool version = false;
     bool smoke = false;
     std::optional<ReceiverPose> receiverPose;
+    bool historyClip = true;
     AaMode aa = AaMode::Off;
     TemporalView temporalView = TemporalView::Color;
     bool still = false;

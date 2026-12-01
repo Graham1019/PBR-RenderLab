@@ -8,6 +8,7 @@ uniform sampler2D uRawDepth;
 uniform sampler2D uHistory;
 uniform sampler2D uPreviousDepth;
 uniform bool uHistoryValid;
+uniform bool uClipHistory;
 uniform float uHistoryWeight;
 uniform vec4 uJitter; // xy current / zw previous, in framebuffer UV
 
@@ -71,6 +72,23 @@ bool depthMatches(vec2 uv, float expected, ivec2 size) {
     return difference <= numeric + footprint;
 }
 
+// Clip in scene-linear RGB. A zero-width box clamps to the exact channel value.
+bool constrainHistory(ivec2 center, ivec2 size, inout vec3 history) {
+    vec3 lo = texelFetch(uCurrent, center, 0).rgb;
+    vec3 hi = lo;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            ivec2 texel = clamp(center + ivec2(x, y), ivec2(0), size - 1);
+            vec3 sampleColor = texelFetch(uCurrent, texel, 0).rgb;
+            if (!finiteRGB(sampleColor)) return false;
+            lo = min(lo, sampleColor);
+            hi = max(hi, sampleColor);
+        }
+    }
+    history = clamp(history, lo, hi);
+    return true;
+}
+
 void main() {
     ivec2 size = textureSize(uCurrent, 0);
     vec2 canonicalUV = gl_FragCoord.xy / vec2(size);
@@ -108,6 +126,7 @@ void main() {
     }
     vec3 history = texture(uHistory, historyColorUV).rgb;
     if (!finiteRGB(history)) return;
+    if (uClipHistory && !constrainHistory(samplePixel, size, history)) return;
     vec3 color = mix(current, history, uHistoryWeight);
     if (!finiteRGB(color)) return;
     resolved = vec4(color, 1);

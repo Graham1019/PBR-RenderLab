@@ -390,6 +390,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     unsigned age = 0;
     const char* resetReason = "startup";
     float historyWeight = .88f;
+    bool clipHistory = options.historyClip;
     std::size_t revision = 0;
     bool motionValid = false;
     bool paused = options.still;
@@ -442,6 +443,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             setReceiverPose(*gallery, *options.receiverPose, static_cast<float>(size.fbWidth) / size.fbHeight);
         const auto previousAa = aa;
         const auto previousPreview = temporalView;
+        const auto previousClip = clipHistory;
         const auto previousWeight = historyWeight;
         const auto previousIbl = ibl;
         const auto previousShadow = shadow;
@@ -459,18 +461,25 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         }
         if (panel && !sampleThisFrame && (asset || gallery)) {
             ImGui::SetNextWindowPos(ImVec2(424, 12), ImGuiCond_Once);
+            ImGui::SetNextWindowCollapsed(options.scene != Scene::Temporal && aa == AaMode::Off, ImGuiCond_Once);
             if (ImGui::Begin("Temporal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 int selectedAA = static_cast<int>(aa);
                 if (ImGui::Combo("Antialiasing", &selectedAA, "Off\0Jitter only\0TAA\0"))
+                    {
                     aa = static_cast<AaMode>(selectedAA);
+                    if (aa != AaMode::Taa && temporalView == TemporalView::Rejection) temporalView = TemporalView::Color;
+                }
                 if (aa == AaMode::Taa) {
+                    ImGui::Checkbox("Clamp history to 3x3 RGB", &clipHistory);
                     ImGui::SliderFloat("History weight", &historyWeight, 0.f, .98f);
                     ImGui::Text("History %u frames, phase %u/8", age, age % 8 + 1);
                     ImGui::Text("Last reset: %s", resetReason);
                 }
                 int preview = static_cast<int>(temporalView);
-                if (ImGui::Combo("Preview", &preview, "Color\0Velocity (8 px)\0Validity\0History rejection\0"))
+                if (ImGui::Combo("Preview", &preview, "Color\0Velocity (8 px)\0Validity\0History rejection\0")) {
                     temporalView = static_cast<TemporalView>(preview);
+                    if (temporalView == TemporalView::Rejection) aa = AaMode::Taa;
+                }
                 if (temporalView == TemporalView::Rejection) ImGui::TextWrapped("Green accepted, blue first, gray sky, yellow invalid, red depth.");
                 if (asset || gallery) {
                     auto& camera = gallery ? gallery->camera : asset->camera;
@@ -523,7 +532,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         else if (cameraCut) invalidate = "camera cut";
         else if (currentRevision != revision) invalidate = "scene controls or camera reset";
         else if (!(previousIbl == ibl) || !(previousShadow == shadow)) invalidate = "lighting / shadow settings";
-        else if (previousWeight != historyWeight) invalidate = "resolve parameters";
+        else if (previousWeight != historyWeight || previousClip != clipHistory) invalidate = "resolve parameters";
         else if (newTargets) invalidate = "drawable / attachment layout";
         else if (motion != motionValid) invalidate = "Lit path";
         if (invalidate) {
@@ -577,7 +586,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         else triangle->draw();
         if (resolve) {
             if (!resolver) resolver.emplace(assets / "shaders");
-            resolver->draw(hdr, frame, historyWeight, false);
+            resolver->draw(hdr, frame, historyWeight, clipHistory);
         }
         if (resolve && temporalView == TemporalView::Rejection)
             resolver->drawReasons(hdr);
@@ -590,7 +599,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (options.sequence) {
             const char* name = aa == AaMode::Off ? "off" : resolve ? "taa" : "jitter-only";
             captureTemporalFrame(*options.sequence, rendered, hdr, resolve, sceneTime, age % 8,
-                age, jitterUV, name, false, resetReason);
+                age, jitterUV, name, resolve && clipHistory, resetReason);
         }
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
@@ -599,6 +608,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 verifyTemporalMotion(assets);
                 verifyTemporalResolve(assets);
                 verifyTemporalReprojection(assets);
+                verifyTemporalClip(assets);
             }
             else if (options.receiverPose) verifyReceiverPixel(*gallery, hdr, *options.receiverPose);
             else if (shadowMap) verifyShadow(assets);

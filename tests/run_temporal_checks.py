@@ -35,7 +35,8 @@ def main():
         assets = directory / "assets"
         shutil.copytree(exe.parent / "assets", assets)
         run(exe, assets, directory, output, "motion", 0, ["T1 numerical motion assertions=", "T2 numerical resolve assertions=",
-                                                               "T3 numerical reprojection assertions=", "smoke passed:"])
+                                                               "T3 numerical reprojection assertions=",
+                                                               "T4 numerical clip assertions=", "smoke passed:"])
         mutations = [
             ("reversed-velocity", "material.frag",
              "0.5 * (currentNdc.xy - previousNdc.xy)", "0.5 * (previousNdc.xy - currentNdc.xy)",

@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
                          "       pbr_renderlab --help\n"
                          "  --scene NAME        geometry (default), triangle, assets, pbr or temporal\n"
                          "  --taa / --aa MODE   off, jitter-only or taa (temporal defaults to taa)\n"
+                         "  --no-history-clip   Compare TAA with its 3x3 RGB history clamp disabled\n"
                          "  --motion-view MODE   velocity (pixels/frame), validity or rejection in Lit material scenes\n"
                          "  --still / --camera-track  Pause the temporal simulation or enable its orbit path\n"
                          "  --sequence NEW_DIR   Save linear HDR/depth sequence with --scene temporal --run-frames N\n"
