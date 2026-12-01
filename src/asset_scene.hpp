@@ -27,6 +27,8 @@ struct AssetScene {
     OrbitCamera camera;
     Lighting lights;
     std::uint64_t revision() const { return revision_; }
+    bool normalMapEnabled() const { return normalMap_; }
+    void showLit() { if (view_ != MaterialView::Lit) { view_ = MaterialView::Lit; ++revision_; } }
     MaterialView view() const { return view_; }
 
 private:

@@ -82,6 +82,18 @@ void OrbitCamera::zoom(float scroll) {
     distance_ = std::clamp(distance_ * std::exp(delta), minDistance_, maxDistance_);
 }
 
+void OrbitCamera::reframeAspect(float oldAspect, float newAspect) {
+    if (!(oldAspect > 0 && newAspect > 0) || !std::isfinite(oldAspect) || !std::isfinite(newAspect))
+        throw std::invalid_argument("Framing requires finite positive aspect ratios");
+    const auto fit = [](float aspect) {
+        return std::sin(std::atan(std::tan(glm::radians(24.f)) * std::min(1.f, aspect)));
+    };
+    const float scale = fit(oldAspect) / fit(newAspect);
+    homeDistance_ *= scale;
+    maxDistance_ *= scale;
+    distance_ = std::clamp(distance_ * scale, minDistance_, maxDistance_);
+}
+
 void OrbitCamera::setFov(float degrees) {
     if (!(degrees >= 28.f && degrees <= 75.f)) throw std::invalid_argument("FOV requires [28,75] degrees");
     fov_ = degrees;

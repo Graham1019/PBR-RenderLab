@@ -8,6 +8,22 @@
 
 ## 一、哪些模块构成场景
 
+### 时域 Lit 路径
+
+在 `drawFrames` 的 Lit 分支，帧循环选择实际 framebuffer 尺寸和 HDR 格式，处理 reset 事件，并以同一场景时刻更新刚体。Shadow 和材质绘制共享当前 Model。材质顶点阶段同时接收上一已完成帧的相机与每个实例的 Model，片段阶段从透视插值的齐次 clip 计算非抖动速度和预期上一观察深度。时域演示以稳定 ID 标识背板、斜边、红色移动板、旋转方块、两种粗糙度的金属球及 18 根实体细柱。glTF 节点与普通展厅通过同一个材质程序进入该路径。[帧循环](../src/renderer.cpp) · [演示实例](../src/pbr_scene.cpp) · [材质变换](../src/asset_gpu.cpp)
+
+| 一帧中的调用 | 所有者与交接 |
+| --- | --- |
+| `TemporalFrame::begin/record` | 保存当前相机和按实例 ID 排列的 Model。在本帧材质 pass 完成前，previous 快照继续供每个 draw 读取。 |
+| `HdrTarget::begin`、材质绘制 | 同一 GL 资源所有者绑定当前 HDR、硬件深度；需要运动时还绑定 RGBA32F 元数据和 R32F raw 线性深度。天空只写颜色。 |
+| `TemporalResolver::draw` | 全屏三角形读 current、motion、raw depth、previous canonical color 和 previous raw depth。另一个 FBO 接收 canonical HDR 颜色与 R8 原因。检查采样输入与两份输出均为不同图像。 |
+| `Presenter::drawColor` | 在线性场景颜色上应用 EV 和显示映射，编码到窗口，随后才绘制 ImGui。Velocity／Validity 和 Rejection 预览通过各自的诊断 shader 绘制。 |
+| `commitHistory`、`TemporalFrame::commit` | 完整帧完成并交换窗口缓冲后，成对推进颜色和 raw 深度索引，同时推进相机、模型历史和相位。冻结画面重用上一完整结果。 |
+
+诊断序列在历史交换前，以 `glGetTexImage` 读出实际附件。正式计时分别采样 scene、resolve、present 或 total 区间，每个进程只选择一个。重现速度符号翻转、错误深度接受和缺失抖动补偿可运行 `tests/run_temporal_checks.py`。[帧快照](../src/temporal_frame.hpp) · [GL 附件](../src/hdr.cpp) · [重投影](../assets/shaders/temporal_resolve.frag) · [数值与故障验证](../tests/run_temporal_checks.py)
+
+### 原有几何与材质模块
+
 | 模块 | 职责 |
 | --- | --- |
 | 几何数据与生成器 | 在 CPU 上生成顶点和三角形索引。每个顶点含局部位置、单位法线、UV 和四分量切线。每三个 32 位无符号索引描述一个正面逆时针三角形。[geometry.hpp](../src/geometry.hpp) · [geometry.cpp](../src/geometry.cpp) |

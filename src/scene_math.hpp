@@ -37,6 +37,7 @@ public:
     void orbit(float yawDeltaDegrees, float pitchDeltaDegrees);
     void zoom(float scroll);
     void setFov(float degrees);
+    void reframeAspect(float oldAspect, float newAspect);
     void reset();
     void frameBounds(glm::vec3 low, glm::vec3 high, float aspect);
     // Include additional geometry in the depth range about the current orbit target.

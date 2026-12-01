@@ -25,6 +25,7 @@ public:
     glm::vec3 boundsHigh() const;
     bool temporalDemo() const { return cube_.has_value(); }
     std::uint64_t revision() const { return revision_; }
+    void showLit() { if (view_ != MaterialView::Lit) { view_ = MaterialView::Lit; ++revision_; } }
     MaterialView view() const { return view_; }
 
     OrbitCamera camera;

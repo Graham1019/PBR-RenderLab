@@ -31,6 +31,15 @@ void testOptions() {
     const Arguments geometry = {"--scene", "geometry"};
     check(renderlab::parseOptions(triangle).scene == renderlab::Scene::Triangle, "Select triangle regression");
     check(renderlab::parseOptions(geometry).scene == renderlab::Scene::Geometry, "Select geometry explicitly");
+    const Arguments velocity = {"--scene", "assets", "--motion-view", "velocity"};
+    const auto assetMotion = renderlab::parseOptions(velocity);
+    check(assetMotion.scene == renderlab::Scene::Assets && assetMotion.view == "lit" &&
+          assetMotion.aa == renderlab::AaMode::Off, "Asset motion preview enables the Lit MRT without jitter");
+    const Arguments rejection = {"--motion-view", "rejection"};
+    const auto rejectedHistory = renderlab::parseOptions(rejection);
+    check(rejectedHistory.scene == renderlab::Scene::Pbr && rejectedHistory.view == "lit" &&
+          rejectedHistory.aa == renderlab::AaMode::Taa, "Rejection preview selects Lit history");
+    expectInvalid({"--motion-view", "rejection", "--aa", "off"}, "rejection and explicit AA off");
     const Arguments ibl = {"--ibl"};
     check(renderlab::parseOptions(ibl).scene == renderlab::Scene::Pbr && renderlab::parseOptions(ibl).view == "lit",
           "IBL opens the lit gallery");
@@ -59,6 +68,20 @@ void testOptions() {
     check(experiment.samples == 10 && experiment.warmup == 24 && experiment.shadowSize == 512 &&
           experiment.shadow && experiment.ibl && experiment.shadowFilter == renderlab::ShadowFilter::Pcf,
           "Fixed experiment resources");
+    const Arguments taaArgs = {"--benchmark","temporal-taa","--scope","resolve","--output","taa.json"};
+    const auto taaExperiment = renderlab::parseOptions(taaArgs);
+    check(taaExperiment.scene == renderlab::Scene::Temporal && taaExperiment.view == "lit" &&
+          taaExperiment.aa == renderlab::AaMode::Taa && taaExperiment.benchmarkScope == "resolve" &&
+          !taaExperiment.shadow && !taaExperiment.ibl, "TAA-only resolve experiment");
+    const Arguments motionArgs = {"--benchmark","temporal-motion","--output","motion.csv"};
+    const auto motionExperiment = renderlab::parseOptions(motionArgs);
+    check(motionExperiment.aa == renderlab::AaMode::Off && motionExperiment.benchmarkScope == "total",
+          "Motion-only comparison uses zero jitter and the default total interval");
+    expectInvalid({"--scope","scene"}, "pass timing requires a temporal benchmark");
+    expectInvalid({"--benchmark","direct","--scope","total","--output","x.json"}, "legacy benchmark scope");
+    expectInvalid({"--benchmark","temporal-off","--scope","resolve","--output","x.json"}, "unexecuted resolve");
+    expectInvalid({"--benchmark","temporal-taa","--scope","frame","--output","x.json"}, "unknown timing interval");
+    expectInvalid({"--benchmark","temporal-taa","--aa","off","--output","x.json"}, "temporal workload override");
     expectInvalid({"--benchmark","direct","--smoke","--output","x.json"}, "readback during sampling");
     expectInvalid({"--benchmark","direct"}, "missing result path");
     expectInvalid({"--samples","10"}, "samples without a benchmark");

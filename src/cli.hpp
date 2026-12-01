@@ -19,6 +19,7 @@ struct Options {
     bool version = false;
     bool smoke = false;
     std::optional<ReceiverPose> receiverPose;
+    bool traceTemporal = false; // Used by the native window regression probe.
     bool historyClip = true;
     AaMode aa = AaMode::Off;
     TemporalView temporalView = TemporalView::Color;
@@ -35,6 +36,7 @@ struct Options {
     bool normalMap = true;
     bool memoryCheck = false;
     std::optional<std::string> benchmark;
+    std::string benchmarkScope = "total";
     int warmup = 24, samples = 96;
     std::optional<std::filesystem::path> output;
     int frames = 3;

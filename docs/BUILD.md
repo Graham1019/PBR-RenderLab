@@ -7,16 +7,33 @@
 在仓库根目录执行。Debug 和 Release 使用不同的构建树。
 
 ```sh
-cmake --preset mac-debug
-cmake --build --preset mac-debug --parallel
-ctest --preset mac-debug
-./build/mac-debug/bin/Debug/pbr_renderlab --scene assets
-
-cmake --preset mac-release
-cmake --build --preset mac-release --parallel
-ctest --preset mac-release
-./build/mac-release/bin/Release/pbr_renderlab --scene assets --smoke --frames 5
+for config in mac-debug mac-release; do
+    python3 tools/with_gpu_lock.py --mode cpu -- cmake --preset "$config"
+    python3 tools/with_gpu_lock.py --mode cpu -- cmake --build --preset "$config" --parallel 4
+    python3 tools/with_gpu_lock.py --mode cpu -- ctest --preset "$config" --output-on-failure
+done
+python3 tools/with_gpu_lock.py --mode gpu -- build/mac-release/bin/Release/pbr_renderlab --scene temporal
 ```
+
+### 同机并行的 macOS 运行
+
+本机的工具通过 `~/Library/Caches/GrahamGraphicsLab/` 内的 `host-load.lock` 与 `gpu-validation.lock` 协调三个项目。构建、CTest、离线序列分析使用 `--mode cpu`（共享 host）。图形进程和普通窗口使用 `--mode gpu`（共享 host、独占 GPU），整个计时实验使用 `--mode benchmark`（两把锁均独占）。锁按 host → GPU 非阻塞取得，竞争时启动器返回 75，应稍后重跑。先退出由自己启动的持续渲染窗口，再开启正式计时。以下历史回归命令在共享 Mac 上也由对应模式的启动器运行一次，其子进程沿用该次所有权。[启动器](../tools/with_gpu_lock.py)
+
+从仓库根目录逐条运行。普通演示按 Escape 退出，随后启动下一条。质量实验的分析阶段需要 NumPy 与 Pillow；性能脚本只用 Python 标准库。
+
+```sh
+app=build/mac-release/bin/Release/pbr_renderlab
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene temporal --aa off
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene temporal --aa jitter-only --still
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene temporal --motion-view rejection --camera-track
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene assets --view lit --ibl --taa
+python3 tools/with_gpu_lock.py --mode gpu -- python3 -B tests/run_temporal_checks.py "$app" --output build/temporal-gpu
+python3 tools/with_gpu_lock.py --mode gpu -- python3 -B tools/temporal_quality.py "$app" --output build/temporal-quality --step capture
+python3 tools/with_gpu_lock.py --mode cpu -- python3 -B tools/temporal_quality.py "$app" --output build/temporal-quality --step analyze
+python3 tools/with_gpu_lock.py --mode benchmark -- python3 -B tools/temporal_performance.py "$app" --output build/temporal-performance
+```
+
+时域质量采集使用真实 320×200 像素和 1280×800 参考，适用可打开这两种 framebuffer 的桌面。使用新的输出目录，可保留每轮原始数据。短确定性采集可用 `--scene temporal --extent 320x200 --sequence NEW_DIR --run-frames 32 --cut-frame 25`，第 25 帧切镜。常规窗口使用实际 framebuffer 尺寸。定向负例及独立参考见[时域契约](TEMPORAL.md)与[序列说明](validation/temporal/SEQUENCE.md)。
 
 ## Windows · 多配置生成器
 
@@ -55,7 +72,7 @@ bin/<配置>/
   pbr_renderlab[.exe]
   renderlab_window_close        # macOS 测试构建
   assets/
-    shaders/                    # 几何、PBR、显示、环境烘焙、阴影
+    shaders/                    # 几何、PBR、显示、环境烘焙、阴影、运动诊断和时域 resolve
     environments/               # 摄影 HDR、来源和 CC0 文本
     models/WaterBottle/{WaterBottle.glb,CC0-1.0.txt,Upstream-README.md}
     models/diagnostic/          # glTF、GLB、BIN、PNG、JPEG
@@ -143,8 +160,9 @@ macOS 测试目录还包含 `renderlab_window_resize`。它调整自身窗口，
 
 ```sh
 dest="/private/tmp/PBR 图形实验 Release"
-python3 tools/package_runtime.py --build build/mac-release --config Release --prefix "$dest" --archive build/packages/PBR-RenderLab-mac-release.zip
-(cd /tmp && "$dest/pbr_renderlab" --scene assets --ibl --shadow)
+python3 tools/with_gpu_lock.py --mode cpu -- python3 tools/package_runtime.py --build build/mac-release --config Release --prefix "$dest" --archive build/packages/PBR-RenderLab-mac-release.zip
+launcher="$PWD/tools/with_gpu_lock.py"
+(cd /tmp && python3 "$launcher" --mode gpu -- "$dest/pbr_renderlab" --scene temporal --run-frames 6)
 python3 tools/package_runtime.py --verify "$dest"
 ```
 

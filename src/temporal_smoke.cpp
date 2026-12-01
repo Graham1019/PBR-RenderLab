@@ -9,12 +9,18 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <array>
+#include <fstream>
+#include <random>
+#include <utility>
+#include <vector>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace renderlab {
 namespace {
@@ -428,6 +434,146 @@ void verifyTemporalClip(const std::filesystem::path& assets) {
     probe.expect("signed zero-range green", result.color[1], -.25);
     probe.expect("zero-range blue", result.color[2], .75);
     std::cout << "T4 numerical clip assertions=" << probe.assertions << std::endl;
+}
+
+
+namespace {
+
+struct TargetNames {
+    std::array<GLuint, 7> textures;
+    std::array<GLuint, 3> fbos;
+    GLuint depth;
+    bool operator==(const TargetNames&) const = default;
+};
+
+TargetNames trackTargets(HdrTarget& t) {
+    TargetNames names{{t.color(), t.motion(), t.linearDepth(), t.previousDepth(),
+                       t.historyColor(), t.resolvedColor(), t.reasonTexture()}, {t.framebuffer(),0,0}, t.depth()};
+    for (int i=1; i<=2; ++i) {
+        t.bindResolve();
+        GLint fbo{};
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+        names.fbos[i] = static_cast<GLuint>(fbo);
+        t.commitHistory();
+    }
+    return names;
+}
+
+bool allReleased(const TargetNames& names) {
+    return std::none_of(names.textures.begin(), names.textures.end(), [](GLuint id){ return glIsTexture(id); }) &&
+           std::none_of(names.fbos.begin(), names.fbos.end(), [](GLuint id){ return glIsFramebuffer(id); }) &&
+           !glIsRenderbuffer(names.depth);
+}
+
+class ShaderVariant {
+public:
+    ShaderVariant() {
+        std::random_device random;
+        const auto temp = std::filesystem::temp_directory_path();
+        do { path_ = temp / ("RenderLab-T5-" + std::to_string(random())); }
+        while (!std::filesystem::create_directory(path_));
+    }
+    ~ShaderVariant() { std::error_code ignored; std::filesystem::remove_all(path_, ignored); }
+    ShaderVariant(const ShaderVariant&) = delete;
+    ShaderVariant& operator=(const ShaderVariant&) = delete;
+    const std::filesystem::path& path() const { return path_; }
+private:
+    std::filesystem::path path_;
+};
+
+// Trace only names created by the failed constructor; both shader stages and
+// both programs are still real driver objects. Restore the loader before retry.
+struct ProgramNames {
+    static inline PFNGLCREATEPROGRAMPROC createProgram{};
+    static inline PFNGLCREATESHADERPROC createShader{};
+    static inline std::vector<GLuint> programs, shaders;
+    static GLuint GLAD_API_PTR program() {
+        const auto id = createProgram();
+        programs.push_back(id);
+        return id;
+    }
+    static GLuint GLAD_API_PTR shader(GLenum kind) {
+        const auto id = createShader(kind);
+        shaders.push_back(id);
+        return id;
+    }
+    ProgramNames() {
+        programs.clear(); shaders.clear();
+        createProgram = glCreateProgram; createShader = glCreateShader;
+        glCreateProgram = program; glCreateShader = shader;
+    }
+    ~ProgramNames() { glCreateProgram = createProgram; glCreateShader = createShader; }
+};
+} // namespace
+
+void verifyTemporalTargets(const std::filesystem::path& assets) {
+    HdrTarget target;
+    int assertions = 0;
+    auto require = [&](bool pass, const char* description) {
+        if (!pass) throw std::runtime_error(std::string("T5 temporal ownership: ") + description);
+        ++assertions;
+    };
+    target.resize(31, 23, GL_RGBA32F, true, true);
+    const auto original = trackTargets(target);
+    require(target.attachmentBytes() == 31u*23*77, "combined 32F resident bytes");
+    target.resize(31, 23, GL_RGBA32F, true, true);
+    require(trackTargets(target) == original, "same-size reuse includes both ping-pong pairs");
+    bool rejected = false;
+    try { target.resize(2048,2048,GL_RGBA32F,true,true); }
+    catch (const std::runtime_error& error) {
+        rejected = std::string_view(error.what()).find("256 MiB") != std::string_view::npos;
+    }
+    require(rejected && trackTargets(target) == original && target.width() == 31,
+            "aggregate budget preserves valid candidates");
+    target.begin();
+    require(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "draw after failed resize");
+    target.resize(35, 27, GL_RGBA16F, true, true);
+    const auto newer = trackTargets(target);
+    require(allReleased(original) && target.attachmentBytes() == 35u*27*53, "release replaced 32F storage");
+    HdrTarget moved(std::move(target));
+    require(!target.hasHistory() && trackTargets(moved) == newer, "move complete temporal storage");
+    target.resize(5,9,GL_RGBA32F,true,true);
+    const auto replaced = trackTargets(target);
+    target = std::move(moved);
+    require(allReleased(replaced) && !moved.motion() && trackTargets(target) == newer, "move assignment ownership");
+    target.resize(0, 27);
+    require(!target.hasHistory() && target.attachmentBytes() == 0 && allReleased(newer), "zero-size releases history");
+
+    const auto shaderDir = assets / "shaders";
+    ShaderVariant variant;
+    for (const auto* name : {"present.vert", "temporal_resolve.frag"})
+        std::filesystem::copy_file(shaderDir / name, variant.path() / name);
+    {
+        std::ofstream bad(variant.path() / "temporal_reasons.frag");
+        bad.exceptions(std::ios::badbit | std::ios::failbit);
+        bad << "#version 410 core\n#error T5_temporary_fault\n";
+    }
+    rejected = false;
+    {
+        ProgramNames trace;
+        try { TemporalResolver broken(variant.path()); }
+        catch (const std::runtime_error& error) {
+            const std::string_view message(error.what());
+            rejected = message.starts_with("Shader compilation failed:") && message.ends_with("temporal_reasons.frag");
+        }
+    }
+    require(rejected && ProgramNames::programs.size()==2 && ProgramNames::shaders.size()==4,
+            "real compiler rejected second fragment stage");
+    require(std::none_of(ProgramNames::programs.begin(), ProgramNames::programs.end(),
+                         [](GLuint id){ return glIsProgram(id); }) &&
+            std::none_of(ProgramNames::shaders.begin(), ProgramNames::shaders.end(),
+                         [](GLuint id){ return glIsShader(id); }), "failed resolver released both programs and shader names");
+
+    Probe recovered(assets, true);
+    TemporalResolver resolver(shaderDir);
+    TemporalFrame frame;
+    const auto plane = sheet(false);
+    recovered.draw(plane, frame, {}, true);
+    resolver.draw(recovered.target, frame, .9f, true);
+    const auto actual = resolvedPixel(recovered.target);
+    require(actual.reason == 1 && std::abs(actual.color[2]-4.f) < .00003f && glGetError()==GL_NO_ERROR,
+            "first-frame resolve after failure");
+    std::cout << "T5 temporal target assertions=" << assertions << std::endl;
 }
 
 } // namespace renderlab
