@@ -100,15 +100,23 @@ Options parseOptions(std::span<const fs::path> args) {
                 else if (mode != "off") throw std::invalid_argument("Unknown AA mode: " + mode);
             }
         } else if (flag == "--motion-view") {
-            if (++i == args.size()) throw std::invalid_argument("--motion-view needs velocity or validity");
+            if (++i == args.size()) throw std::invalid_argument("--motion-view needs velocity, validity or rejection");
             const auto key = utf8Text(args[i]);
             if (key == "velocity") options.temporalView = TemporalView::Velocity;
+            else if (key == "rejection") options.temporalView = TemporalView::Rejection;
             else if (key == "validity") options.temporalView = TemporalView::Validity;
-            else throw std::invalid_argument("--motion-view needs velocity or validity");
+            else throw std::invalid_argument("--motion-view needs velocity, validity or rejection");
         } else if (flag == "--still") {
             options.still = true;
         } else if (flag == "--camera-track") {
             options.cameraTrack = true;
+        } else if (flag == "--cut-frame") {
+            if (++i == args.size()) throw std::invalid_argument("--cut-frame needs a one-based index");
+            options.cutFrame = parseCount(args[i], flag);
+        } else if (flag == "--sequence") {
+            if (options.sequence || ++i == args.size() || args[i].empty() || utf8Text(args[i]).starts_with("--"))
+                throw std::invalid_argument("--sequence needs a new output directory");
+            options.sequence = args[i];
         } else if (flag == "--run-frames") {
             if (++i == args.size()) throw std::invalid_argument("--run-frames needs a frame count");
             options.runFrames = parseCount(args[i], flag);
@@ -196,7 +204,7 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
-    const bool customTimeline = hasAA || options.still || options.cameraTrack || options.runFrames ||
+    const bool customTimeline = options.sequence || options.cutFrame || hasAA || options.still || options.cameraTrack || options.runFrames ||
         options.pixelWidth || options.temporalView != TemporalView::Color;
     if (customTimeline && (options.memoryCheck || options.benchmark || options.receiverPose))
         throw std::invalid_argument("Experiment and receiver fixtures use fixed settings");
@@ -229,6 +237,11 @@ Options parseOptions(std::span<const fs::path> args) {
     if (!hasScene && hasAA && !options.model && !options.view) options.scene = Scene::Pbr;
     if (options.aa != AaMode::Off && !options.view) options.view = "lit";
     const bool materialScene = options.scene == Scene::Pbr || options.scene == Scene::Assets || options.scene == Scene::Temporal;
+    if (options.sequence && (options.scene != Scene::Temporal || !options.runFrames ||
+        (options.view && options.view != "lit") || options.shadowPreview || options.view == "shadow-depth"))
+        throw std::invalid_argument("--sequence requires --scene temporal --run-frames N in Lit");
+    if (options.cutFrame && options.scene != Scene::Temporal)
+        throw std::invalid_argument("--cut-frame requires --scene temporal");
     if (hasAA && !materialScene) throw std::invalid_argument("AA requires a material scene");
     if (options.temporalView != TemporalView::Color && !materialScene)
         throw std::invalid_argument("Motion diagnostics require a material scene");

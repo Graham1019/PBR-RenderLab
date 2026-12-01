@@ -82,7 +82,13 @@ void OrbitCamera::zoom(float scroll) {
     distance_ = std::clamp(distance_ * std::exp(delta), minDistance_, maxDistance_);
 }
 
+void OrbitCamera::setFov(float degrees) {
+    if (!(degrees >= 28.f && degrees <= 75.f)) throw std::invalid_argument("FOV requires [28,75] degrees");
+    fov_ = degrees;
+}
+
 void OrbitCamera::reset() {
+    fov_ = 48.f;
     yaw_ = homeYaw_;
     pitch_ = homePitch_;
     distance_ = homeDistance_;

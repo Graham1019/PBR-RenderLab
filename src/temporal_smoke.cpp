@@ -280,4 +280,99 @@ void verifyTemporalResolve(const std::filesystem::path& assets) {
     std::cout << "T2 numerical resolve assertions=" << probe.assertions << std::endl;
 }
 
+
+void verifyTemporalReprojection(const std::filesystem::path& assets) {
+    Probe probe(assets, true);
+    probe.stage = "T3";
+    TemporalResolver resolver(assets / "shaders");
+    TemporalFrame frame;
+    const auto plane = sheet(false);
+
+    auto foreground = [&](float cx) {
+        // The near square spans 0.90 m at z=-2; the far sheet spans 6 m at z=-4.
+        const auto model = glm::scale(offset(cx, 0, 2), {.15f,.15f,1});
+        probe.material.transform(model, glm::mat3(1), &frame, 43);
+        probe.material.factors(glm::vec4(1), {0,1,1,1}, {10,20,30}, 0);
+        plane.draw();
+    };
+    auto resolve = [&] { resolver.draw(probe.target, frame, .75f, false); };
+    auto commit = [&] { probe.target.commitHistory(); frame.commit(); };
+
+    State previous;
+    previous.view = offset(0,0,-1);
+    previous.nearPlane = 2;
+    previous.farPlane = 10;
+    probe.draw(plane, frame, previous, true);
+    clearRadiance({8,8,8,1});
+    resolve();
+    commit();
+
+    State current;
+    current.farPlane = 9;
+    probe.draw(plane, frame, current, false);
+    auto raw = readPixel(probe.target, center, center);
+    probe.expect("dolly expected old depth", raw.motion[2], 5);
+    probe.expect("dolly actual current depth", raw.currentDepth, 4);
+    resolve();
+    auto result = resolvedPixel(probe.target);
+    probe.expect("dolly accepted", result.reason, 0);
+    probe.expect("dolly mixes prior radiance", result.color[0], 6.5);
+    commit();
+
+    probe.draw(plane, frame, {}, true);
+    foreground(0);
+    probe.expect("previous occluder raw depth", readPixel(probe.target, center, center).currentDepth, 2);
+    resolve();
+    commit();
+    probe.draw(plane, frame, {}, false);
+    foreground(1);
+    probe.expect("newly exposed far depth", readPixel(probe.target, center, center).currentDepth, 4);
+    resolve();
+    result = resolvedPixel(probe.target);
+    probe.expect("newly exposed depth rejection", result.reason, 4);
+    probe.expect("newly exposed current radiance", result.color[0], 2);
+    probe.expect("uncovered stationary region accepted", resolvedPixel(probe.target, center-15, center).reason, 0);
+    probe.expect("moving foreground accepted", resolvedPixel(probe.target, center+16, center).reason, 0);
+    probe.expect("background rejects", resolvedPixel(probe.target, 1, 1).reason, 2);
+    commit();
+
+    // Place the previous near sheet's right edge exactly at raw x=33.0 px,
+    // between texel 32 and 33. At distance 2 the pinhole focal length is
+    // 32.5 px, and x=32.5 is the principal point. The +.375 px phase
+    // leaves .125 px of physical displacement to put the edge at 33.0.
+    constexpr glm::vec2 oldJitter{.375f, -1.f/6};
+    constexpr glm::vec2 newJitter{-.375f, 1.f/6};
+    previous = {};
+    previous.jitter = oldJitter / float(side);
+    probe.draw(plane, frame, previous, true);
+    foreground(.125f * 2.f / 32.5f - .45f);
+    probe.expect("prior depth at canonical texel", readPixel(probe.target, center, center).currentDepth, 2);
+    probe.expect("prior depth at phased texel", readPixel(probe.target, center+1, center).currentDepth, 4);
+    writeRadianceRamp(probe.target, oldJitter);
+    resolve();
+    probe.expect("prior canonical ramp center", resolvedPixel(probe.target).color[0], 24);
+    commit();
+
+    current = {};
+    current.jitter = newJitter / float(side);
+    probe.draw(plane, frame, current, false);
+    foreground(1);
+    clearRadiance({8,8,8,1});
+    resolve();
+    result = resolvedPixel(probe.target);
+    // Color comes from previous canonical (32.5,32.5). For this sample
+    // raw depth comes from x=33.25 in texel 33. The other depth is 2 m.
+    probe.expect("phased raw depth accepted", result.reason, 0);
+    probe.expect("history reads canonical ramp", result.color[0], 20, .0003);
+    commit();
+
+    current.view = offset(1,0,0);
+    probe.draw(plane, frame, current, true);
+    resolve();
+    result = resolvedPixel(probe.target);
+    probe.expect("camera cut resets", result.reason, 1);
+    probe.expect("camera cut current radiance", result.color[0], 2);
+    std::cout << "T3 numerical reprojection assertions=" << probe.assertions << std::endl;
+}
+
 } // namespace renderlab

@@ -6,6 +6,7 @@ uniform sampler2D uCurrent;
 uniform sampler2D uMotion;
 uniform sampler2D uRawDepth;
 uniform sampler2D uHistory;
+uniform sampler2D uPreviousDepth;
 uniform bool uHistoryValid;
 uniform float uHistoryWeight;
 uniform vec4 uJitter; // xy current / zw previous, in framebuffer UV
@@ -30,6 +31,44 @@ vec3 reconstruct(vec2 rawCenter, ivec2 size) {
     vec3 c01 = texelFetch(uCurrent, clamp(base + ivec2(0,1), ivec2(0), maximum), 0).rgb;
     vec3 c11 = texelFetch(uCurrent, clamp(base + ivec2(1,1), ivec2(0), maximum), 0).rgb;
     return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+bool positiveFinite(float depth) {
+    return depth > 0.0 && !isnan(depth) && !isinf(depth);
+}
+
+// For a planar primitive reciprocal eye depth is affine in screen coordinates.
+// A derivative contributes only where both neighbours support a monotone slope.
+// An isolated depth step with a flat neighbour therefore gives zero allowance.
+float inverseSlope(ivec2 p, ivec2 axis, ivec2 size, float inverseCenter) {
+    ivec2 lo = p - axis, hi = p + axis;
+    if (any(lessThan(lo, ivec2(0))) || any(greaterThanEqual(hi, size))) return 0.0;
+    float before = texelFetch(uPreviousDepth, lo, 0).r;
+    float after = texelFetch(uPreviousDepth, hi, 0).r;
+    if (!positiveFinite(before) || !positiveFinite(after)) return 0.0;
+    float left = inverseCenter - 1.0 / before;
+    float right = 1.0 / after - inverseCenter;
+    if (sign(left) != sign(right)) return 0.0;
+    return min(abs(left), abs(right));
+}
+
+bool depthMatches(vec2 uv, float expected, ivec2 size) {
+    vec2 pixel = uv * vec2(size);
+    ivec2 nearest = ivec2(floor(pixel));
+    float stored = texelFetch(uPreviousDepth, nearest, 0).r;
+    if (!positiveFinite(stored) || !positiveFinite(expected)) return false;
+    // R32F storage plus two MVP/eye-depth interpolations: 32 float eps relative
+    // and a 10 micrometre floor in the scene's metre units.
+    float numeric = 1.e-5 + 3.8146973e-6 * max(expected, stored);
+    float difference = abs(expected - stored);
+    if (difference <= numeric) return true;
+    float inverseCenter = 1.0 / stored;
+    vec2 slopes = vec2(inverseSlope(nearest, ivec2(1,0), size, inverseCenter),
+                       inverseSlope(nearest, ivec2(0,1), size, inverseCenter));
+    vec2 offset = abs(pixel - (vec2(nearest) + .5));
+    // |dA - dB| = |1/dA - 1/dB| * dA * dB. No averaging of depth taps.
+    float footprint = dot(offset, slopes) * expected * stored;
+    return difference <= numeric + footprint;
 }
 
 void main() {
@@ -60,6 +99,13 @@ void main() {
         any(isnan(motion)) || any(isinf(motion))) return;
     vec2 historyColorUV = canonicalUV - motion.xy;
     if (!insideUV(historyColorUV)) return;
+    vec2 sampleRawUV = (vec2(samplePixel) + .5) / vec2(size);
+    vec2 previousRawUV = sampleRawUV - motion.xy + uJitter.zw - uJitter.xy;
+    if (!insideUV(previousRawUV)) return;
+    if (!depthMatches(previousRawUV, motion.z, size)) {
+        reason = 4.0 / 255.0;
+        return;
+    }
     vec3 history = texture(uHistory, historyColorUV).rgb;
     if (!finiteRGB(history)) return;
     vec3 color = mix(current, history, uHistoryWeight);

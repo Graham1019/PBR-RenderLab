@@ -11,8 +11,10 @@ public:
     void draw(const HdrTarget& target, const TemporalFrame& frame,
               float historyWeight, bool clip = false) const;
 
+    void drawReasons(const HdrTarget& target) const;
+
 private:
-    ShaderProgram program_;
+    ShaderProgram program_, reasons_;
     ShaderProgram::Uniform valid_, weight_, jitter_;
     VertexArray triangle_;
 };

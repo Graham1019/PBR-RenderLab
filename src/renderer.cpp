@@ -1,6 +1,7 @@
 #include "renderer.hpp"
 #include "temporal_frame.hpp"
 #include "temporal_resolver.hpp"
+#include "temporal_capture.hpp"
 #include "temporal_smoke.hpp"
 #include "asset_scene.hpp"
 #include "asset_smoke.hpp"
@@ -379,7 +380,9 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     if (gallery || asset) presenter.emplace(assets / "shaders");
     std::optional<DiagnosticPanel> panel;
     std::optional<Benchmark> benchmark;
-    if (!options.benchmark) panel.emplace(window);
+    if (!options.benchmark && !options.sequence) panel.emplace(window);
+    if (options.sequence && !std::filesystem::create_directories(*options.sequence))
+        throw std::invalid_argument("Sequence output must be a new directory");
     TemporalFrame frame;
     TemporalView temporalView = options.temporalView;
     std::optional<TemporalResolver> resolver;
@@ -442,10 +445,11 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         const auto previousWeight = historyWeight;
         const auto previousIbl = ibl;
         const auto previousShadow = shadow;
-        bool cameraCut = false;
+        bool cameraCut = options.cutFrame != 0 && rendered + 1 == options.cutFrame;
+        if (cameraCut) gallery->camera.orbit(47.f, 7.f);
         if (panel && !sampleThisFrame) {
             panel->begin();
-            cameraCut = !ImGui::GetIO().WantCaptureKeyboard && glfwGetWindowAttrib(window, GLFW_FOCUSED) &&
+            cameraCut |= !ImGui::GetIO().WantCaptureKeyboard && glfwGetWindowAttrib(window, GLFW_FOCUSED) &&
                 ImGui::IsKeyPressed(ImGuiKey_R, false);
             if (geometry) handleCamera(window, geometry->camera, dragging);
             if (asset) handleCamera(window, asset->camera, dragging);
@@ -465,8 +469,23 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                     ImGui::Text("Last reset: %s", resetReason);
                 }
                 int preview = static_cast<int>(temporalView);
-                if (ImGui::Combo("Preview", &preview, "Color\0Velocity (8 px)\0Validity\0"))
+                if (ImGui::Combo("Preview", &preview, "Color\0Velocity (8 px)\0Validity\0History rejection\0"))
                     temporalView = static_cast<TemporalView>(preview);
+                if (temporalView == TemporalView::Rejection) ImGui::TextWrapped("Green accepted, blue first, gray sky, yellow invalid, red depth.");
+                if (asset || gallery) {
+                    auto& camera = gallery ? gallery->camera : asset->camera;
+                    float fov = camera.fovDegrees();
+                    if (ImGui::SliderFloat("Continuous FOV", &fov, 28.f, 75.f)) camera.setFov(fov);
+                    if (ImGui::Button("Cut to alternate FOV")) {
+                        camera.setFov(fov > 50 ? 38.f : 62.f);
+                        cameraCut = true;
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Camera cut")) {
+                        camera.orbit(47.f, 7.f);
+                        cameraCut = true;
+                    }
+                }
                 if (options.scene == Scene::Temporal) {
                     ImGui::Checkbox("Pause simulation", &paused);
                     ImGui::Checkbox("Camera trajectory", &track);
@@ -493,7 +512,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         const bool lighting = usesLightingPass(mode);
         const bool temporalLit = mode == MaterialView::Lit && !shadow.preview;
         const bool resolve = temporalLit && aa == AaMode::Taa;
-        const bool motion = temporalLit && (aa != AaMode::Off || temporalView != TemporalView::Color);
+        const bool motion = temporalLit && (aa != AaMode::Off || temporalView != TemporalView::Color || options.sequence);
         const auto currentRevision = gallery ? gallery->revision() : asset ? asset->revision() : 0;
         const auto format = lighting && (ibl.environment || (gallery ? gallery->lights : asset->lights).needsFloat32())
             ? GL_RGBA32F : GL_RGBA16F;
@@ -560,18 +579,26 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             if (!resolver) resolver.emplace(assets / "shaders");
             resolver->draw(hdr, frame, historyWeight, false);
         }
-        if (motion && temporalView != TemporalView::Color)
+        if (resolve && temporalView == TemporalView::Rejection)
+            resolver->drawReasons(hdr);
+        else if (motion && (temporalView == TemporalView::Velocity || temporalView == TemporalView::Validity))
             presenter->drawMotion(hdr, temporalView == TemporalView::Validity);
         else if (resolve) presenter->drawColor(hdr.resolvedColor(), size.fbWidth, size.fbHeight, ev, clampMode);
         else if (lighting) presenter->draw(hdr, size.fbWidth, size.fbHeight, ev, clampMode);
         if (lighting && shadow.preview) shadowMap->preview(size.fbWidth, size.fbHeight);
         if (measuring) benchmark->end();
+        if (options.sequence) {
+            const char* name = aa == AaMode::Off ? "off" : resolve ? "taa" : "jitter-only";
+            captureTemporalFrame(*options.sequence, rendered, hdr, resolve, sceneTime, age % 8,
+                age, jitterUV, name, false, resetReason);
+        }
         if (sampleThisFrame) {
             if (options.capture) captureDisplay(*options.capture, size);
             if (lighting && !shadowMap) verifyPbrDisplay(hdr, gallery ? &*gallery : nullptr, mode);
             if (options.scene == Scene::Temporal) {
                 verifyTemporalMotion(assets);
                 verifyTemporalResolve(assets);
+                verifyTemporalReprojection(assets);
             }
             else if (options.receiverPose) verifyReceiverPixel(*gallery, hdr, *options.receiverPose);
             else if (shadowMap) verifyShadow(assets);

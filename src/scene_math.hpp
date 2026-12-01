@@ -28,7 +28,7 @@ public:
     float yawDegrees() const { return yaw_; }
     float pitchDegrees() const { return pitch_; }
     float distance() const { return distance_; }
-    float fovDegrees() const { return 48.0f; }
+    float fovDegrees() const { return fov_; }
     float nearPlane() const;
     float farPlane() const;
 
@@ -36,6 +36,7 @@ public:
     glm::mat4 projection(int width, int height) const;
     void orbit(float yawDeltaDegrees, float pitchDeltaDegrees);
     void zoom(float scroll);
+    void setFov(float degrees);
     void reset();
     void frameBounds(glm::vec3 low, glm::vec3 high, float aspect);
     // Include additional geometry in the depth range about the current orbit target.
@@ -46,6 +47,7 @@ private:
     glm::vec3 target_{0.0f, 0.8f, 0.0f};
     float homeDistance_ = 8.0f, minDistance_ = 1.5f, maxDistance_ = 30.0f;
     float clipRadius_{};
+    float fov_ = 48.f;
     float homeYaw_ = 20.0f, homePitch_ = 19.0f;
     float yaw_ = 20.0f;
     float pitch_ = 19.0f;

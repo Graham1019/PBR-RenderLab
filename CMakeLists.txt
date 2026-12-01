@@ -42,7 +42,7 @@ target_link_libraries(renderlab_import PUBLIC renderlab_geometry PRIVATE renderl
 renderlab_target_defaults(renderlab_import)
 
 add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
-    src/temporal_resolver.cpp src/temporal_smoke.cpp src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
+    src/temporal_capture.cpp src/temporal_resolver.cpp src/temporal_smoke.cpp src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
     src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp
     src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp
     src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp src/shadow.cpp src/shadow_fit.cpp src/shadow_smoke.cpp src/benchmark.cpp src/memory_smoke.cpp)

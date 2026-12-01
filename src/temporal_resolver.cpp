@@ -8,11 +8,13 @@ namespace renderlab {
 
 TemporalResolver::TemporalResolver(const std::filesystem::path& dir)
     : program_(dir / "present.vert", dir / "temporal_resolve.frag"),
+      reasons_(dir / "present.vert", dir / "temporal_reasons.frag"),
       valid_(program_.required("uHistoryValid")), weight_(program_.required("uHistoryWeight")),
       jitter_(program_.required("uJitter")) {
-    constexpr std::array inputs{"uCurrent", "uMotion", "uRawDepth", "uHistory"};
+    constexpr std::array inputs{"uCurrent", "uMotion", "uRawDepth", "uHistory", "uPreviousDepth"};
     for (std::size_t i = 0; i < inputs.size(); ++i)
         program_.set(program_.required(inputs[i]), static_cast<int>(i));
+    reasons_.set(reasons_.required("uReason"), 0);
 }
 
 void TemporalResolver::draw(const HdrTarget& target, const TemporalFrame& frame,
@@ -24,7 +26,8 @@ void TemporalResolver::draw(const HdrTarget& target, const TemporalFrame& frame,
     const auto jitter = frame.jitterUV();
     if (!std::isfinite(jitter.x) || !std::isfinite(jitter.y))
         throw std::invalid_argument("Temporal resolve requires finite projection jitter");
-    const std::array inputs{target.color(), target.motion(), target.linearDepth(), target.historyColor()};
+    const std::array inputs{target.color(), target.motion(), target.linearDepth(), target.historyColor(),
+                            target.previousDepth()};
     for (GLuint texture : inputs) {
         if (!texture || texture == target.resolvedColor() || texture == target.reasonTexture())
             throw std::logic_error("Missing resolve input or framebuffer feedback");
@@ -47,6 +50,28 @@ void TemporalResolver::draw(const HdrTarget& target, const TemporalFrame& frame,
         glBindTexture(GL_TEXTURE_2D, 0);
     }
     glActiveTexture(GL_TEXTURE0);
+}
+
+void TemporalResolver::drawReasons(const HdrTarget& target) const {
+    if (!target.reasonTexture()) throw std::logic_error("Missing temporal reason texture");
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDrawBuffer(GL_BACK);
+    glViewport(0, 0, target.width(), target.height());
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, target.reasonTexture());
+    reasons_.use();
+    triangle_.bind();
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 } // namespace renderlab
