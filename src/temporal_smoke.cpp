@@ -465,6 +465,28 @@ bool allReleased(const TargetNames& names) {
            !glIsRenderbuffer(names.depth);
 }
 
+// Fail late, while allocating the candidate's R8 reason texture. Every earlier
+// attachment uses the real GL function. GL_ARRAY_BUFFER is invalid for TexImage2D.
+struct BadReasonAllocation {
+    static inline PFNGLTEXIMAGE2DPROC real{};
+    static inline GLint texture{}, fbo{};
+    static void GLAD_API_PTR allocate(GLenum target, GLint level, GLint format, GLsizei w, GLsizei h,
+                                      GLint border, GLenum channels, GLenum type, const void* data) {
+        if (format == GL_R8) {
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+            target = GL_ARRAY_BUFFER;
+        }
+        real(target, level, format, w, h, border, channels, type, data);
+    }
+    BadReasonAllocation() {
+        texture = fbo = 0;
+        real = glTexImage2D;
+        glTexImage2D = allocate;
+    }
+    ~BadReasonAllocation() { glTexImage2D = real; }
+};
+
 class ShaderVariant {
 public:
     ShaderVariant() {
@@ -527,6 +549,24 @@ void verifyTemporalTargets(const std::filesystem::path& assets) {
             "aggregate budget preserves valid candidates");
     target.begin();
     require(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "draw after failed resize");
+    rejected = false;
+    {
+        BadReasonAllocation fault;
+        try { target.resize(33, 25, GL_RGBA32F, true, true); }
+        catch (const std::runtime_error& error) {
+            rejected = std::string_view(error.what()).find("0x500") != std::string_view::npos;
+            std::cout << "T5 rejected real invalid-enum allocation: " << error.what() << '\n';
+        }
+    }
+    require(rejected && BadReasonAllocation::texture && BadReasonAllocation::fbo,
+            "driver allocation failure includes GL_INVALID_ENUM");
+    require(glGetError() == GL_NO_ERROR && !glIsTexture(BadReasonAllocation::texture) &&
+            !glIsFramebuffer(BadReasonAllocation::fbo), "failed candidate and driver error flags both cleared");
+    require(trackTargets(target) == original && target.width() == 31, "late failure preserved full old target");
+    target.begin();
+    clearRadiance({3,5,7,1});
+    const auto retained = readPixel(target, 2, 2);
+    require(retained.color[2] == 7 && glGetError() == GL_NO_ERROR, "retained target drawable after invalid enum");
     target.resize(35, 27, GL_RGBA16F, true, true);
     const auto newer = trackTargets(target);
     require(allReleased(original) && target.attachmentBytes() == 35u*27*53, "release replaced 32F storage");
