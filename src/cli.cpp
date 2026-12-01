@@ -46,13 +46,13 @@ fs::path executablePath() {
 #endif
 }
 
-int parseFrames(const fs::path& argument) {
+int parseCount(const fs::path& argument, std::string_view flag) {
     const auto text = utf8Text(argument);
     int frames = 0;
     const char* end = text.data() + text.size();
     const auto result = std::from_chars(text.data(), end, frames);
     if (result.ec != std::errc{} || result.ptr != end || frames <= 0) {
-        throw std::invalid_argument("--frames requires a positive integer within the int range");
+        throw std::invalid_argument(std::string(flag) + " requires a positive integer within the int range");
     }
     return frames;
 }
@@ -64,12 +64,57 @@ Options parseOptions(std::span<const fs::path> args) {
     bool hasFrames = false;
     bool hasScene = false;
     bool hasExposure = false;
+    bool hasWarmup = false, hasSamples = false;
+    bool hasShadowSize = false, hasShadowFilter = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto flag = utf8Text(args[i]);
         if (flag == "--help") {
             options.help = true;
+        } else if (flag == "--version") {
+            options.version = true;
+        } else if (flag == "--memory-check") {
+            options.memoryCheck = true;
+        } else if (flag == "--benchmark") {
+            if (options.benchmark || ++i == args.size()) throw std::invalid_argument("Expected one --benchmark PRESET");
+            const auto preset = utf8Text(args[i]);
+            if (preset != "direct" && preset != "ibl" && preset != "shadow-hard" &&
+                preset != "shadow-pcf" && preset != "shadow-high")
+                throw std::invalid_argument("Unknown benchmark preset: " + preset);
+            options.benchmark = preset;
+        } else if (flag == "--warmup" || flag == "--samples") {
+            auto& seen = flag == "--warmup" ? hasWarmup : hasSamples;
+            if (seen || ++i == args.size()) throw std::invalid_argument("Expected one count for " + flag);
+            const int count = parseCount(args[i], flag);
+            if (count > 100000) throw std::invalid_argument(flag + " exceeds 100000 frames");
+            (flag == "--warmup" ? options.warmup : options.samples) = count;
+            seen = true;
         } else if (flag == "--smoke") {
             options.smoke = true;
+        } else if (flag == "--receiver-pose") {
+            if (options.receiverPose || ++i == args.size()) throw std::invalid_argument("Expected one --receiver-pose POSE");
+            const auto pose = utf8Text(args[i]);
+            if (pose == "orbit") options.receiverPose = ReceiverPose::Orbit;
+            else if (pose == "zoom") options.receiverPose = ReceiverPose::Zoom;
+            else throw std::invalid_argument("--receiver-pose expects orbit or zoom");
+        } else if (flag == "--shadow-size") {
+            if (hasShadowSize || ++i == args.size()) throw std::invalid_argument("Expected one --shadow-size N");
+            options.shadowSize = parseCount(args[i], flag);
+            if (options.shadowSize != 256 && options.shadowSize != 512 &&
+                options.shadowSize != 1024 && options.shadowSize != 2048)
+                throw std::invalid_argument("--shadow-size requires 256, 512, 1024 or 2048");
+            hasShadowSize = true;
+        } else if (flag == "--shadow-filter") {
+            if (hasShadowFilter || ++i == args.size()) throw std::invalid_argument("Expected one --shadow-filter MODE");
+            const auto mode = utf8Text(args[i]);
+            if (mode == "off") options.shadowFilter = ShadowFilter::Off;
+            else if (mode == "hard") options.shadowFilter = ShadowFilter::Hard;
+            else if (mode == "pcf") options.shadowFilter = ShadowFilter::Pcf;
+            else throw std::invalid_argument("--shadow-filter expects off, hard or pcf");
+            hasShadowFilter = true;
+        } else if (flag == "--shadow") {
+            options.shadow = true;
+        } else if (flag == "--ibl") {
+            options.ibl = true;
         } else if (flag == "--no-normal-map") {
             options.normalMap = false;
         } else if (flag == "--scene") {
@@ -85,7 +130,7 @@ Options parseOptions(std::span<const fs::path> args) {
             if (hasFrames || i + 1 == args.size()) {
                 throw std::invalid_argument("Expected one --frames N argument");
             }
-            options.frames = parseFrames(args[++i]);
+            options.frames = parseCount(args[++i], flag);
             hasFrames = true;
         } else if (flag == "--ev") {
             if (hasExposure || ++i == args.size()) throw std::invalid_argument("Expected one --ev VALUE");
@@ -101,12 +146,13 @@ Options parseOptions(std::span<const fs::path> args) {
             const auto view = utf8Text(args[i]);
             if (view != "base" && view != "metallic" && view != "roughness" && view != "ao" &&
                 view != "emissive" && view != "normal" && view != "mapped" && view != "uv" &&
-                view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
+                view != "shadow-depth" && view != "ibl-diffuse" && view != "ibl-specular" && view != "lit" && view != "diffuse" && view != "specular" && view != "f0") {
                 throw std::invalid_argument("Unknown asset view: " + view);
             }
             options.view = view;
-        } else if (flag == "--assets" || flag == "--model" || flag == "--capture") {
-            auto& path = flag == "--assets" ? options.assets : flag == "--model" ? options.model : options.capture;
+        } else if (flag == "--assets" || flag == "--model" || flag == "--capture" || flag == "--output") {
+            auto& path = flag == "--assets" ? options.assets : flag == "--model" ? options.model :
+                         flag == "--output" ? options.output : options.capture;
             if (path || i + 1 == args.size() || args[i + 1].empty() ||
                 utf8Text(args[i + 1]).starts_with("--")) {
                 throw std::invalid_argument("Expected one path following " + flag);
@@ -116,7 +162,40 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
+    if (!options.benchmark && (hasWarmup || hasSamples || options.output))
+        throw std::invalid_argument("--warmup, --samples and --output require --benchmark");
+    if (options.benchmark || options.memoryCheck) {
+        if (hasScene || options.view || options.model || options.ibl || options.shadow || hasShadowSize ||
+            hasShadowFilter || hasExposure || !options.normalMap || options.capture || options.smoke || hasFrames || options.receiverPose ||
+            (options.benchmark && options.memoryCheck))
+            throw std::invalid_argument("Use the experiment or memory check with its fixed scene settings");
+        if (options.benchmark) {
+            if (!options.output || (options.output->extension() != ".json" && options.output->extension() != ".csv"))
+                throw std::invalid_argument("--benchmark requires --output FILE.json or FILE.csv");
+            options.scene = Scene::Pbr;
+            options.view = "lit";
+            options.ibl = *options.benchmark != "direct";
+            options.shadow = true; // Keep the receiver in every performance preset.
+            options.shadowFilter = *options.benchmark == "shadow-hard" ? ShadowFilter::Hard :
+                options.benchmark->starts_with("shadow-") ? ShadowFilter::Pcf : ShadowFilter::Off;
+            options.shadowSize = *options.benchmark == "shadow-high" ? 2048 : 512;
+        }
+        return options;
+    }
+    if ((hasShadowSize || hasShadowFilter) && !options.shadow)
+        throw std::invalid_argument("Shadow settings require --shadow");
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
+    if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
+    if ((options.ibl || options.shadow) && options.scene != Scene::Pbr && options.scene != Scene::Assets)
+        throw std::invalid_argument("--ibl and --shadow require a material scene");
+    if ((options.view == "ibl-diffuse" || options.view == "ibl-specular") && !options.ibl)
+        throw std::invalid_argument("IBL component views require --ibl");
+    if (options.view == "shadow-depth") {
+        if (!options.shadow) throw std::invalid_argument("Shadow depth preview requires --shadow");
+        options.shadowPreview = true;
+        options.view = "lit";
+    }
+    if ((options.ibl || options.shadow) && !options.view) options.view = "lit";
     if (!options.normalMap && options.scene != Scene::Assets)
         throw std::invalid_argument("--no-normal-map requires the assets scene");
     if (options.model && options.scene != Scene::Assets)
@@ -125,6 +204,9 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("--view and --ev require the assets or pbr scene");
     if (options.capture && !options.smoke)
         throw std::invalid_argument("--capture requires --smoke");
+    if (options.receiverPose && (!options.smoke || options.scene != Scene::Pbr || !options.shadow ||
+        options.view != "lit" || options.shadowPreview || options.ibl || hasShadowSize || hasShadowFilter || hasExposure))
+        throw std::invalid_argument("--receiver-pose requires a lit --scene pbr --shadow --smoke with default lighting and shadow settings");
     if (hasFrames && !options.smoke) {
         throw std::invalid_argument("--frames requires --smoke");
     }

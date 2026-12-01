@@ -1,7 +1,7 @@
 #pragma once
 
 #include "asset_gpu.hpp"
-#include "scene_math.hpp"
+#include "pbr_layout.hpp"
 
 #include <optional>
 #include <string_view>
@@ -13,21 +13,26 @@ void materialViewControls(MaterialView& view);
 
 class PbrScene {
 public:
-    PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect);
+    PbrScene(const std::filesystem::path& assets, const std::optional<std::string>& initialView, float aspect,
+             bool shadowReceiver = false);
     void controls(float aspect);
-    void draw(int width, int height) const;
+    void setSingleSphere(bool single, float aspect);
+    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {}) const;
+    void drawDepth(const ShadowMap& shadow) const;
+    glm::vec3 boundsLow() const { return layout().boundsLow(); }
+    glm::vec3 boundsHigh() const { return layout().boundsHigh(); }
     MaterialView view() const { return view_; }
-    static glm::vec3 center(int row, int col);
 
     OrbitCamera camera;
     Lighting lights;
 
 private:
     void resetLayout(float aspect);
-    float layoutRadius() const { return single_ ? 1.f : 5.8f; }
+    PbrLayout layout() const { return {single_, receiver_.has_value()}; }
 
     MaterialProgram program_;
     Mesh sphere_;
+    std::optional<Mesh> receiver_;
     MaterialView view_;
     bool single_ = false;
     glm::vec3 base_{.80f, .32f, .12f};

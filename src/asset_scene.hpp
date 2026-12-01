@@ -13,7 +13,14 @@ struct AssetScene {
     AssetScene(const std::filesystem::path& assets, const std::optional<std::filesystem::path>& model,
                const std::optional<std::string>& initialView, float aspect, bool normalMap = true);
     void controls(float aspect);
-    void draw(int width, int height) const;
+    // Build and validate the complete candidate before replacing the displayed model.
+    void load(const std::filesystem::path& path, float aspect, std::uint64_t budget = modelSwitchBudget);
+    const AssetStorage& storage() const { return model_->gpu.storage(); }
+    const AssetMetadata& metadata() const { return model_->info; }
+    void draw(int width, int height, const IblSettings& ibl = {}, const ShadowSettings& shadow = {}) const;
+    void drawDepth(const ShadowMap& shadow) const { model_->gpu.drawDepth(shadow); }
+    glm::vec3 boundsLow() const { return model_->info.low; }
+    glm::vec3 boundsHigh() const { return model_->info.high; }
     int verifyDisplayedFixture(int width, int height) const;
 
     OrbitCamera camera;
@@ -23,11 +30,10 @@ struct AssetScene {
 private:
     struct Model {
         std::filesystem::path path;
-        AssetData data;
         AssetGpu gpu;
-        std::size_t primitives{}, vertices{}, triangles{}, geometricNormalFaces{};
-        glm::vec3 low{}, high{};
-        Model(const std::filesystem::path& path, const std::filesystem::path& shaderDir);
+        AssetMetadata info;
+        Model(const std::filesystem::path& path, const std::filesystem::path& shaderDir,
+              AssetData data, std::uint64_t oldBytes, std::uint64_t budget);
     };
 
     std::filesystem::path root_;
@@ -39,7 +45,6 @@ private:
     MaterialView view_ = MaterialView::BaseColor;
     bool normalMap_ = true;
     std::string error_;
-    void load(const std::filesystem::path& path, float aspect);
 };
 
 } // namespace renderlab

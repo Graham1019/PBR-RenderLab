@@ -7,13 +7,26 @@
 
 namespace renderlab {
 
+enum class ShadowFilter { Off, Hard, Pcf };
 enum class Scene { Geometry, Triangle, Assets, Pbr };
+enum class ReceiverPose { Orbit, Zoom };
 
 struct Options {
     Scene scene = Scene::Geometry;
     bool help = false;
+    bool version = false;
     bool smoke = false;
+    std::optional<ReceiverPose> receiverPose;
+    bool ibl = false;
+    bool shadow = false;
+    bool shadowPreview = false;
+    ShadowFilter shadowFilter = ShadowFilter::Pcf;
+    int shadowSize = 1024;
     bool normalMap = true;
+    bool memoryCheck = false;
+    std::optional<std::string> benchmark;
+    int warmup = 24, samples = 96;
+    std::optional<std::filesystem::path> output;
     int frames = 3;
     float ev = 0;
     std::optional<std::filesystem::path> capture;

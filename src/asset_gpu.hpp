@@ -1,19 +1,22 @@
 #pragma once
 
-#include "asset.hpp"
+#include "asset_memory.hpp"
 #include "gpu.hpp"
 #include "lighting.hpp"
+#include "ibl_lighting.hpp"
+#include "shadow.hpp"
 
 namespace renderlab {
 
 enum class MaterialView {
     BaseColor, Metallic, Roughness, Occlusion, Emissive, GeometricNormal,
     MappedNormal, UV0, LinearBaseColor, Tangent, Bitangent, BaseAlpha,
-    Lit, DirectDiffuse, DirectSpecular, F0
+    Lit, DirectDiffuse, DirectSpecular, F0, IblDiffuse, IblSpecular
 };
 
 constexpr bool usesLightingPass(MaterialView mode) {
-    return mode == MaterialView::Lit || mode == MaterialView::DirectDiffuse || mode == MaterialView::DirectSpecular;
+    return mode == MaterialView::Lit || mode == MaterialView::DirectDiffuse || mode == MaterialView::DirectSpecular ||
+           mode == MaterialView::IblDiffuse || mode == MaterialView::IblSpecular;
 }
 
 // The same material and light uniforms serve imported primitives, procedural spheres and probes.
@@ -21,7 +24,8 @@ class MaterialProgram {
 public:
     explicit MaterialProgram(const std::filesystem::path& shaderDir);
     void begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
-               bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const;
+               bool normalMapEnabled, const Lighting& lights, glm::vec3 eye, const IblSettings& ibl = {},
+               const ShadowSettings& shadow = {}) const;
     void transform(const glm::mat4& model, const glm::mat3& normal) const;
     void factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emissive, int textures) const;
 
@@ -30,6 +34,8 @@ private:
     ShaderProgram::Uniform viewProjection_, model_, normal_, mode_, applyNormal_;
     ShaderProgram::Uniform present_, baseColorFactor_, surface_, emissiveFactor_;
     ShaderProgram::Uniform eye_, direction_, directionalRGB_;
+    ShaderProgram::Uniform environmentWeights_, worldToEnvironment_;
+    ShaderProgram::Uniform lightVP_, shadowMode_, shadowBias_;
     struct PointUniforms { ShaderProgram::Uniform positionNear, rgb; };
     std::vector<PointUniforms> points_;
 };
@@ -54,10 +60,14 @@ private:
 // Owns every uploaded resource. The CPU import may be released immediately afterwards.
 class AssetGpu {
 public:
-    AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset);
+    AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset,
+             std::uint64_t oldBytes = 0, std::uint64_t budget = modelSwitchBudget);
+    const AssetStorage& storage() const { return storage_; }
     void draw(const glm::mat4& view, const glm::mat4& projection,
               MaterialView mode, bool normalMapEnabled = true,
-              const Lighting& lights = {}, glm::vec3 eye = {}) const;
+              const Lighting& lights = {}, glm::vec3 eye = {}, const IblSettings& ibl = {},
+              const ShadowSettings& shadow = {}) const;
+    void drawDepth(const ShadowMap& shadow) const;
     std::size_t textureCount() const { return textures_.size(); }
 
 private:
@@ -77,6 +87,8 @@ private:
         glm::mat3 normal;
         std::size_t mesh;
     };
+    AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset, const AssetUploadPlan& plan);
+    AssetStorage storage_;
     MaterialProgram program_;
     std::vector<Texture2D> textures_;
     std::vector<Material> materials_;

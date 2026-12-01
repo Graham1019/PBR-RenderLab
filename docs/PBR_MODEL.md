@@ -26,7 +26,7 @@ direct       = (diffuseBRDF + specularBRDF) × incidentRGB × nl
 
 GGX 的 D 描述微表面法线方向分布。较低的 r 产生更窄、更高的峰。高度相关的 Smith-GGX Vis 已包含 Cook–Torrance 的几何分母。Schlick 的 F 从正入射 F0 随角度趋向掠射而上升。金属度给 F0 着色，同时减少 Lambert 漫反射，纯金属的漫反射贡献恰为零。这里使用单次散射、RGB、实时 metallic-roughness 混合近似。光谱响应、多次微表面散射和严格全角度能量守恒均超出本阶段模型。[Filament 的 GGX 与高度相关 Smith 推导](https://google.github.io/filament/main/filament.html)
 
-实际输出为所有启用光源的 direct 之和加表面 emissive。AO 可以在独立视图查看，M4 计划将它用于间接项。关闭灯光后只能看见表面自己的 emissive。无环境光时，纯金属在直接高光之外可接近黑色。
+实际输出为所有启用光源的 direct 之和加表面 emissive。AO 可以在独立视图查看，启用 M4 环境时它仅调制漫反射 IBL。关闭灯光后只能看见表面自己的 emissive。无环境光时，纯金属在直接高光之外可接近黑色。
 
 ## 灯光、范围与预设
 

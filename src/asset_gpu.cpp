@@ -1,4 +1,5 @@
 #include "asset_gpu.hpp"
+#include "environment.hpp"
 
 #include <glm/matrix.hpp>
 
@@ -6,10 +7,8 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <map>
 #include <sstream>
 #include <stdexcept>
-#include <tuple>
 #include <utility>
 
 namespace renderlab {
@@ -45,29 +44,6 @@ private:
     GLint binding_{}, buffer_{}, alignment_{}, rowLength_{}, skipRows_{}, skipPixels_{};
 };
 
-bool needsMipmaps(int minFilter) {
-    return minFilter == GL_NEAREST_MIPMAP_NEAREST || minFilter == GL_NEAREST_MIPMAP_LINEAR ||
-           minFilter == GL_LINEAR_MIPMAP_NEAREST || minFilter == GL_LINEAR_MIPMAP_LINEAR;
-}
-
-constexpr std::uint64_t maxSceneTextureBytes = 512ull * 1024 * 1024;
-
-// Includes each allocated mip level and each distinct color-space/sampler copy.
-std::uint64_t storageBytes(const ImageData& image, int minFilter) {
-    if (image.width < 1 || image.height < 1) throw std::runtime_error("Invalid texture dimensions: " + image.source);
-    int width = image.width, height = image.height;
-    std::uint64_t bytes{};
-    do {
-        const auto level = std::uint64_t(width) * std::uint64_t(height) * 4;
-        if (level > maxSceneTextureBytes) throw std::runtime_error("Texture exceeds scene GPU budget: " + image.source);
-        bytes += level;
-        if ((width == 1 && height == 1) || !needsMipmaps(minFilter)) break;
-        width = std::max(1, width / 2);
-        height = std::max(1, height / 2);
-    } while (true);
-    return bytes;
-}
-
 } // namespace
 
 Texture2D::Texture2D() {
@@ -98,7 +74,7 @@ Texture2D::Texture2D(const ImageData& image, ColorSpace space, const SamplerData
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampler.minFilter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, sampler.wrapS);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, sampler.wrapT);
-    if (needsMipmaps(sampler.minFilter)) glGenerateMipmap(GL_TEXTURE_2D);
+    if (usesMipmaps(sampler.minFilter)) glGenerateMipmap(GL_TEXTURE_2D);
     const auto error = glGetError();
     if (error != GL_NO_ERROR) {
         std::ostringstream message;
@@ -135,13 +111,23 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
       applyNormal_(program_.required("uApplyNormal")), present_(program_.required("uTextures")),
       baseColorFactor_(program_.required("uBaseColorFactor")), surface_(program_.required("uSurface")),
       emissiveFactor_(program_.required("uEmissiveFactor")), eye_(program_.required("uEye")),
-      direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")) {
+      direction_(program_.required("uDirection")), directionalRGB_(program_.required("uDirectionalRGB")),
+      environmentWeights_(program_.required("uEnvironmentWeights")),
+      worldToEnvironment_(program_.required("uWorldToEnvironment")),
+      lightVP_(program_.required("uLightVP")), shadowMode_(program_.required("uShadowMode")),
+      shadowBias_(program_.required("uShadowBias")) {
     constexpr std::array uniforms{
         "uBaseColor", "uMetallicRoughness", "uNormalMap", "uOcclusion", "uEmissive"
     };
     for (std::size_t slot = 0; slot < uniforms.size(); ++slot) {
         program_.set(program_.required(uniforms[slot]), static_cast<int>(slot));
     }
+
+    // Samplers of different texture targets must always use separate units, including disabled views.
+    program_.set(program_.required("uIrradiance"), 5);
+    program_.set(program_.required("uPrefilter"), 6);
+    program_.set(program_.required("uBrdfLut"), 7);
+    program_.set(program_.required("uShadowDepth"), 9);
 
     points_.reserve(Lighting::pointCount);
     for (std::size_t i = 0; i < Lighting::pointCount; ++i) {
@@ -152,7 +138,8 @@ MaterialProgram::MaterialProgram(const std::filesystem::path& shaderDir)
 }
 
 void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, MaterialView mode,
-                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const {
+                            bool normalMapEnabled, const Lighting& lights, glm::vec3 eye,
+                            const IblSettings& ibl, const ShadowSettings& shadow) const {
     program_.use();
     program_.set(viewProjection_, projection * view);
     program_.set(mode_, static_cast<int>(mode));
@@ -161,14 +148,40 @@ void MaterialProgram::begin(const glm::mat4& view, const glm::mat4& projection, 
     lights.validate();
     if (!(std::isfinite(eye.x) && std::isfinite(eye.y) && std::isfinite(eye.z)))
         throw std::invalid_argument("Direct lighting requires a finite eye position");
+    glm::vec3 weights(0);
+    if (ibl.environment) {
+        program_.set(worldToEnvironment_, ibl.worldToEnvironment());
+        weights = {ibl.diffuse ? ibl.intensity : 0.f, ibl.specular ? ibl.intensity : 0.f,
+                   static_cast<float>(ibl.environment->levels() - 1)};
+        glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, ibl.environment->irradiance());
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, ibl.environment->prefiltered());
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, ibl.environment->lut());
+        glActiveTexture(GL_TEXTURE0);
+    }
+    program_.set(environmentWeights_, weights);
     program_.set(eye_, eye);
     const auto& sun = lights.directional;
+    const bool sampleShadow = shadow.enabled && shadow.map && sun.enabled && ibl.direct;
+    program_.set(shadowMode_, sampleShadow ? (shadow.pcf ? 2 : 1) : 0);
+    if (sampleShadow) {
+        if (!(shadow.bias >= 0.f && shadow.bias <= 1.f) || !shadow.map->depth())
+            throw std::invalid_argument("Shadow sampling requires a depth texture and a normalized bias in [0,1]");
+        program_.set(lightVP_, shadow.map->matrix());
+        program_.set(shadowBias_, shadow.bias);
+        glActiveTexture(GL_TEXTURE9);
+        glBindTexture(GL_TEXTURE_2D, shadow.map->depth());
+        glActiveTexture(GL_TEXTURE0);
+    }
     program_.set(direction_, sun.direction);
-    program_.set(directionalRGB_, sun.color * (sun.enabled ? sun.intensity : 0.f));
+    program_.set(directionalRGB_, sun.color * (sun.enabled && ibl.direct ? sun.intensity : 0.f));
     for (std::size_t i = 0; i < points_.size(); ++i) {
         const auto& p = lights.points[i];
         program_.set(points_[i].positionNear, glm::vec4(p.position, p.minDistance * p.minDistance));
-        program_.set(points_[i].rgb, p.color * (p.enabled ? p.intensity : 0.f));
+        program_.set(points_[i].rgb, p.color * (p.enabled && ibl.direct ? p.intensity : 0.f));
     }
 }
 
@@ -184,33 +197,22 @@ void MaterialProgram::factors(glm::vec4 base, glm::vec4 surface, glm::vec3 emiss
     program_.set(emissiveFactor_, emissive);
 }
 
-AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset)
-    : program_(shaderDir) {
-    // Keys compare the decoded image identity and effective sampling parameters.
-    using Key = std::tuple<std::size_t, ColorSpace, int, int, int, int>;
-    std::map<Key, std::size_t> shared;
-    std::uint64_t allocatedBytes{};
-    for (const auto& source : asset.materials) {
+AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset,
+                   std::uint64_t oldBytes, std::uint64_t budget)
+    : AssetGpu(shaderDir, asset, planAssetUpload(asset, oldBytes, budget)) {}
+
+AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asset, const AssetUploadPlan& plan)
+    : storage_(plan.storage), program_(shaderDir) {
+    textures_.reserve(plan.textures.size());
+    for (const auto& t : plan.textures)
+        textures_.emplace_back(asset.images.at(t.source.image), t.space, t.source.sampler);
+    for (std::size_t m = 0; m < asset.materials.size(); ++m) {
+        const auto& source = asset.materials[m];
         Material material{source.baseColorFactor,
                           {source.metallicFactor, source.roughnessFactor, source.normalScale, source.occlusionStrength},
-                          source.emissiveFactor};
-        for (std::size_t i = 0; i < slotCount; ++i) {
-            if (!source.textures[i]) continue;
-            const auto& binding = *source.textures[i];
-            const auto& sampler = binding.sampler;
-            const auto space = colorSpace(static_cast<TextureSlot>(i));
-            const Key key{binding.image, space, sampler.minFilter, sampler.magFilter, sampler.wrapS, sampler.wrapT};
-            const auto [entry, inserted] = shared.try_emplace(key, textures_.size());
-            if (inserted) {
-                const auto& image = asset.images.at(binding.image);
-                allocatedBytes += storageBytes(image, sampler.minFilter);
-                if (allocatedBytes > maxSceneTextureBytes)
-                    throw std::runtime_error("Scene exceeds the 512 MiB texture budget at " + image.source);
-                textures_.emplace_back(image, space, sampler);
-            }
-            material.textures[i] = entry->second;
-            material.present |= 1 << i;
-        }
+                          source.emissiveFactor, 0, plan.materialTextures[m]};
+        for (std::size_t i = 0; i < slotCount; ++i)
+            if (source.textures[i]) material.present |= 1 << i;
         materials_.push_back(material);
     }
     for (const auto& source : asset.meshes) {
@@ -228,8 +230,9 @@ AssetGpu::AssetGpu(const std::filesystem::path& shaderDir, const AssetData& asse
 }
 
 void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
-                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye) const {
-    program_.begin(view, projection, mode, normalMapEnabled, lights, eye);
+                    MaterialView mode, bool normalMapEnabled, const Lighting& lights, glm::vec3 eye,
+                    const IblSettings& ibl, const ShadowSettings& shadow) const {
+    program_.begin(view, projection, mode, normalMapEnabled, lights, eye, ibl, shadow);
     for (const auto& instance : instances_) {
         program_.transform(instance.model, instance.normal);
         for (const auto& primitive : meshes_[instance.mesh]) {
@@ -248,6 +251,12 @@ void AssetGpu::draw(const glm::mat4& view, const glm::mat4& projection,
     }
     glActiveTexture(GL_TEXTURE0);
     glUseProgram(0);
+}
+
+void AssetGpu::drawDepth(const ShadowMap& shadow) const {
+    for (const auto& instance : instances_)
+        for (const auto& primitive : meshes_[instance.mesh])
+            shadow.draw(primitive.geometry, instance.model);
 }
 
 } // namespace renderlab

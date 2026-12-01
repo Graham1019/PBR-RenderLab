@@ -55,7 +55,8 @@ bin/<配置>/
   pbr_renderlab[.exe]
   renderlab_window_close        # macOS 测试构建
   assets/
-    shaders/{triangle,geometry,material,present}.{vert,frag}
+    shaders/                    # 几何、PBR、显示、环境烘焙、阴影
+    environments/               # 摄影 HDR、来源和 CC0 文本
     models/WaterBottle/{WaterBottle.glb,CC0-1.0.txt,Upstream-README.md}
     models/diagnostic/          # glTF、GLB、BIN、PNG、JPEG
     licenses/                   # 链接和编入应用的第三方组件的许可
@@ -81,6 +82,9 @@ asset_root="$PWD/assets"
 | `--ev VALUE` | 光照初始曝光，默认 0，范围 [−4,4]。 |
 | `--no-normal-map` | 以关闭法线贴图的状态启动 assets 场景，保留面板开关。 |
 | `--capture FILE.ppm` | 配合 smoke，在末帧从默认后缓冲保存展示场景，先于 UI 和测试夹具。使用单独的输出文件。 |
+| `--ibl` | 启用静态摄影环境、漫反射和 GGX 镜面 IBL；另有 ibl-diffuse / ibl-specular 视图。 |
+| `--shadow` | 启用方向光阴影、固定展厅接收面和面板；shadow-depth 视图显示原始深度。 |
+| `--shadow-filter` · `--shadow-size` | 选 off / hard / pcf，分辨率可选 256、512、1024、2048。 |
 | `--assets DIRECTORY` | 覆盖同级资源目录。相对路径从启动目录解析，含空格或中文的路径使用引号。 |
 | `--smoke` | 在真实窗口的最后一帧于交换前采样。triangle 验证插值色，geometry 验证深度和法线，assets 验证展示画面、材质夹具与所有权。 |
 | `--frames N` | 指定 smoke 的绘制帧数，默认 3，N 为正整数。提前关窗会报错并返回失败。 |
@@ -132,3 +136,18 @@ macOS 测试目录还包含 `renderlab_window_resize`。它调整自身窗口，
 | 模型或材质加载失败 | 对照错误中模型路径和 node/mesh/primitive/material 索引、资源目录及 [支持子集](ASSET_FORMAT.md)。 |
 | 尺寸或帧间隔与预期不同 | 对照逻辑窗口尺寸与 framebuffer 像素尺寸。面板显示相邻绘制帧的墙钟间隔，其中可包含刷新同步与事件处理。遇到最小化或零尺寸时清除上一帧时间点，恢复后的首帧重新计时。 |
 | 图形 smoke 失败 | 查看实际 GL/GLSL、错误阶段和采样 RGB。确认驱动、Shader 来源以及渲染窗口未被提前关闭。 |
+
+## 安装、校验与分发
+
+从仓库根目录构建 Release 后执行。新安装目录可以位于仓库外并含空格或中文。打包脚本同时生成可再校验的 JSON 文件清单，并验证 ZIP 解压后的可执行程序、资产、许可及文件哈希。
+
+```sh
+dest="/private/tmp/PBR 图形实验 Release"
+python3 tools/package_runtime.py --build build/mac-release --config Release --prefix "$dest" --archive build/packages/PBR-RenderLab-mac-release.zip
+(cd /tmp && "$dest/pbr_renderlab" --scene assets --ibl --shadow)
+python3 tools/package_runtime.py --verify "$dest"
+```
+
+Windows CI 使用相同脚本，将构建树换为 build/windows-vs2022，配置选 Release。手动安装可用 `cmake --install build/mac-release --config Release --prefix "$dest"`。原生安装不生成 ZIP 或脚本清单。通过 `--version` 可直接核对程序内嵌的实际源码和配置。`--benchmark direct --output result.json` 与 `--memory-check` 分别执行固定实验和独立模型切换。所有生产 Shader 均支持 GLSL 410 core。[性能命令](PERFORMANCE.md) · [运行包说明](RUN_PACKAGE.md)
+
+遇到 OpenGL context 创建失败时，检查图形会话和驱动的 4.1 Core 支持。资源错误包含具体路径，先用 `--version` 核对运行文件，再用包清单定位缺失或修改的文件。资产因取景、变换或预算被拒绝时，根据导入诊断检查尺度、包围盒和旧/新品资源重叠。[资产子集](ASSET_FORMAT.md) · [M7 验证](validation/M7.md)

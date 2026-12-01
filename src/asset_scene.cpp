@@ -10,31 +10,27 @@
 #include <limits>
 
 namespace renderlab {
-AssetScene::Model::Model(const std::filesystem::path& file, const std::filesystem::path& shaders)
-    : path(file), data(importAsset(file)), gpu(shaders, data) {
-    low = data.worldLow;
-    high = data.worldHigh;
-    for (const auto& mesh : data.meshes) {
-        for (const auto& p : mesh.primitives) {
-            ++primitives;
-            geometricNormalFaces += p.geometricNormalFaces;
-            vertices += p.geometry.vertices.size();
-            triangles += p.geometry.indices.size() / 3;
-        }
-    }
-    std::cout << "model=" << utf8Text(path) << " nodes=" << data.nodes.size()
-              << " meshes=" << data.meshes.size() << " primitives=" << primitives
-              << " vertices=" << vertices << " triangles=" << triangles
-              << " materials=" << data.materials.size() << " images=" << data.images.size()
-              << " gpuTextures=" << gpu.textureCount() << " geometricNormalFaces=" << geometricNormalFaces << std::endl;
+AssetScene::Model::Model(const std::filesystem::path& file, const std::filesystem::path& shaders,
+                         AssetData data, std::uint64_t oldBytes, std::uint64_t budget)
+    : path(file), gpu(shaders, data, oldBytes, budget), info(takeAssetMetadata(std::move(data))) {
+    const auto& bytes = gpu.storage();
+    std::cout << "model=" << utf8Text(path) << " nodes=" << info.nodes
+              << " meshes=" << info.meshes << " primitives=" << info.primitives
+              << " vertices=" << info.vertices << " triangles=" << info.triangles
+              << " materials=" << info.materials.size() << " images=" << info.imageSizes.size()
+              << " gpuTextures=" << gpu.textureCount() << " geometricNormalFaces=" << info.geometricNormalFaces
+              << " cpuPayloadReleased=" << info.releasedPayload << " vertexBytes=" << bytes.vertexBytes
+              << " indexBytes=" << bytes.indexBytes << " textureBytes=" << bytes.textureBytes
+              << " gpuOverlapBytes=" << oldBytes + bytes.total() << std::endl;
 }
 
-void AssetScene::load(const std::filesystem::path& path, float aspect) {
-    auto next = std::make_unique<Model>(path, root_ / "shaders");
+void AssetScene::load(const std::filesystem::path& path, float aspect, std::uint64_t budget) {
+    const std::uint64_t oldBytes = model_ ? storage().total() : 0;
+    auto next = std::make_unique<Model>(path, root_ / "shaders", importAsset(path), oldBytes, budget);
     OrbitCamera nextCamera;
-    nextCamera.frameBounds(next->low, next->high, aspect);
+    nextCamera.frameBounds(next->info.low, next->info.high, aspect);
     const auto center = nextCamera.target();
-    const float radius = 0.5f * glm::length(next->high - next->low);
+    const float radius = 0.5f * glm::length(next->info.high - next->info.low);
     const auto nextLights = defaultLighting(center, radius);
     model_ = std::move(next);
     lightCenter_ = center;
@@ -54,8 +50,9 @@ AssetScene::AssetScene(const std::filesystem::path& assets, const std::optional<
     load(path, aspect);
 }
 
-void AssetScene::draw(int width, int height) const {
-    model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_, lights, camera.position());
+void AssetScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow) const {
+    model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_, lights, camera.position(),
+                     ibl, shadow);
 }
 
 int AssetScene::verifyDisplayedFixture(int width, int height) const {
@@ -105,17 +102,17 @@ void AssetScene::controls(float aspect) {
     ImGui::Checkbox("Enable normal map", &normalMap_);
     if (ImGui::Button("Reset camera (R)")) camera.reset();
     const auto& model = *model_;
-    ImGui::Text("%zu meshes / %zu primitives / %zu nodes", model.data.meshes.size(), model.primitives,
-                model.data.nodes.size());
-    ImGui::Text("%zu vertices / %zu triangles", model.vertices, model.triangles);
-    ImGui::Text("%zu materials / %zu images / %zu textures", model.data.materials.size(),
-                model.data.images.size(), model.gpu.textureCount());
-    if (model.geometricNormalFaces)
-        ImGui::Text("%zu degenerate-UV faces use geometric normals", model.geometricNormalFaces);
+    ImGui::Text("%zu meshes / %zu primitives / %zu nodes", model.info.meshes, model.info.primitives,
+                model.info.nodes);
+    ImGui::Text("%zu vertices / %zu triangles", model.info.vertices, model.info.triangles);
+    ImGui::Text("%zu materials / %zu images / %zu textures", model.info.materials.size(),
+                model.info.imageSizes.size(), model.gpu.textureCount());
+    if (model.info.geometricNormalFaces)
+        ImGui::Text("%zu degenerate-UV faces use geometric normals", model.info.geometricNormalFaces);
     if (ImGui::CollapsingHeader("Material inputs")) {
-        if (model.data.materials.size() > 1)
-            ImGui::SliderInt("Material index", &selectedMaterial_, 0, static_cast<int>(model.data.materials.size()) - 1);
-        const auto& m = model.data.materials.at(selectedMaterial_);
+        if (model.info.materials.size() > 1)
+            ImGui::SliderInt("Material index", &selectedMaterial_, 0, static_cast<int>(model.info.materials.size()) - 1);
+        const auto& m = model.info.materials.at(selectedMaterial_);
         ImGui::TextUnformatted(m.name.c_str());
         ImGui::Text("Base factor %.2f %.2f %.2f %.2f", m.baseColorFactor.r, m.baseColorFactor.g,
                     m.baseColorFactor.b, m.baseColorFactor.a);
@@ -127,8 +124,8 @@ void AssetScene::controls(float aspect) {
         for (std::size_t i = 0; i < labels.size(); ++i) {
             const auto slot = static_cast<TextureSlot>(i);
             if (const auto& t = m.texture(slot)) {
-                const auto& image = model.data.images.at(t->image);
-                ImGui::Text("%s: %d x %d %s", labels[i], image.width, image.height,
+                const auto& image = model.info.imageSizes.at(t->image);
+                ImGui::Text("%s: %d x %d %s", labels[i], image.x, image.y,
                             colorSpace(slot) == ColorSpace::SRGB ? "sRGB" : "Linear");
             } else ImGui::Text("%s: absent", labels[i]);
         }

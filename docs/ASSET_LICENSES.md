@@ -26,3 +26,7 @@ diff -rq assets/models/diagnostic build/m2-fixture-check
 | `diagnostic.gltf` / `.glb` | 外置版使用 `diagnostic.bin`、`channels.png` 和 `normal.png`。GLB 内嵌相同数据。2 个 primitive 各 4 顶点、2 个三角形，分属 2 种材质。两个节点共用这份 mesh。 |
 | `varying.gltf` | `varying.bin`、`diagonal.png`。一个无索引三角形，在非均匀缩放下插值变化的法线与切线。 |
 | `seam.gltf` / `.glb` | 外置版使用 `seam.bin`、`flat.png` 和 `gray.jpg`。镜像 UV 共享边的两面使用 32 位索引，导入后共享边的两个端点分别拆开。第二个 primitive 没有 UV、纹理或显式材质。 |
+
+## M4 摄影 HDR 环境
+
+Studio Small 09，作者 Sergej Majboroda，Poly Haven 发布，CC0 1.0。仓库保存上游 1K Radiance RGBE 文件的原始字节，1024×512，SHA-256 为 `e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45`。运行时从本地解码线性辐亮度，再逐面生成 GPU cubemap。打包时保留环境文件与许可。[资产页](https://polyhaven.com/a/studio_small_09) · [原始 HDR](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr) · [Poly Haven 资产许可](https://polyhaven.com/license) · [随附许可](../assets/environments/CC0-1.0.txt)

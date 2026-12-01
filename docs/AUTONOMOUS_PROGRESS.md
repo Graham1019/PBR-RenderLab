@@ -1,0 +1,45 @@
+# M3–M7 连续交付记录
+
+2026-11-30 用户授权从已提交且验证状态明确的上一阶段继续开发，按阶段向同一集成分支正常推送，维护直接指向 main 的累计 Draft PR。用户保留合并与人工验收。原 M3 PR 保留独立。此次授权限 M3–M7；沿用资源所有权、版本锁定、历史回归和真实设备证据约定。
+
+分支 `feat/m3-m7-autonomous` 从 M3 检查点 `59d8f15851b0d4d84646d9b21b701ab254aa090e` 建立。main 检查点 `c09c8153f847882857bbc3ec15831235e13f5305` 包含审核 M2 Head `c6c0037706bcf6fec523745663e302b64ecb58ad`。M7 功能范围已冻结。最近经过完整 Mac Debug/Release、GPU、最低 CMake、sanitizer 和仓库外运行包复核的源码为 `452ede528651ec7c1653b2595598288bcfa59fb5`。M6 源码 `b5942a9`、数据提交 `7386456` 分列。M5 源码 `c0d8896` 和证据提交 `ffa6be4` 的双平台 CI 均成功。M4 源码为 `8604864`，其文档与截图提交 `fa37d1e` 已通过双平台 CI。M3 源码 `38ce072` 与独立交付文档 Head `59d8f15` 对应。
+
+## 2026-12-01 相机裁剪修复
+
+本轮从已审查的 `efde7a821995ccb0381a2faf62bd241ffaaed651` 继续，起点工作区干净，本地、远端累计分支和 Draft PR #5 的 head 一致。修复提交为 `6cc3cf50c66249ce670d04605fdcdc894cad586a`。后续证据提交仅更新 Markdown、读回摘录及四张实机截图。累计分支为 `feat/m3-m7-autonomous`，#5 指向 main，保持 Draft，自动合并关闭。M3 独立 PR #4 单独保留。[累计 PR 和最终 Head](https://github.com/Graham1019/PBR-RenderLab/pull/5)
+
+单球的构图半径曾同时限制远平面。修复使相机裁剪范围覆盖接收板，保留原轨道中心和默认距离。Mac 实机在 +45° 和反向拉近两个姿态复现旧远面切掉板内像素；修复后相同像素的深度及线性 HDR 均通过。两配置各通过 14/14 CTest、49 个画面回归进程及另 1 个模型切换进程。默认阴影阵列修复前后的完整后缓冲 RGB 字节一致。实测源码已通过 macOS Debug 与 Windows MSVC Release CI。Windows 真机 GPU 为 **Not run**，22 项用户验收仍为 **Pending**。本轮未重采性能数据。[复现、命令与截图](validation/CameraReceiver.md) · [源码 CI](https://github.com/Graham1019/PBR-RenderLab/actions/runs/46672360514) · [用户复验第 16 项](USER_REGRESSION.md)
+
+## M3–M7 阶段记录
+
+| 阶段 | 实现 | 自动验证 | 用户人工验收 | 合并 |
+| --- | --- | --- | --- | --- |
+| M3 | 完成 | Mac 两配置各 6 CTest、29 GPU 进程，双平台 CI 成功 | Pending | Draft PR #4 |
+| M4 | 完成 | Mac 两配置各 8 CTest、38 GPU 进程 | Pending | 未合并 |
+| M5 | 完成 | Mac 两配置各 9 CTest、47 GPU 进程 | Pending | 未合并 |
+| M6 | 完成 | 两配置各 12 CTest、47 历史 GPU；Release 另 16 个测量/资源进程，Debug 另 6 个 | Pending | 未合并 |
+| M7 | 冻结 | Mac 两配置各 13 CTest；53/63 个 GPU 进程；Release 解压包另 4 个窗口。Windows CI 构建/CPU/安装/制品通过 | Pending | 累计 Draft PR #5 |
+
+M1/M2 用户已报告分别完成八项和十项人工验收。Windows 真机 GPU 和系统上报的零尺寸 Mac framebuffer 仍待实测。GPU 窗口在主机串行运行。默认配置保留 M3 直接光，使用可选 IBL 入口验证新路径。恢复时先核对实际 HEAD、远端和 PR 的 Checks；用户验收从有序清单第一项开始。
+
+[M3 证据](validation/M3.md) · [独立 M3 PR](https://github.com/Graham1019/PBR-RenderLab/pull/4) · [M3 最终 CI](https://github.com/Graham1019/PBR-RenderLab/actions/runs/46421849518)
+
+M4 采用摄影 HDR、一次性逐面逐 mip 卷积和相关 Smith LUT。阶段代码与后续画面记录分开提交。接续 M5 时先验证 depth-only map、方向光单项遮挡及视口恢复，再复跑累计套件。[M4 数值、图片与命令](validation/M4.md) · [累计 Draft PR #5](https://github.com/Graham1019/PBR-RenderLab/pull/5)
+
+M5 深度图、PCF、其他光照隔离、移交所有权和四个反例均完成验证。M6 从固定 800×600、无读回采样开始，另行验证 WaterBottle 切换前后的逻辑存储与失败恢复。[M5 实测](validation/M5.md) · [M4 证据版本 CI](https://github.com/Graham1019/PBR-RenderLab/actions/runs/46424337508)
+
+M6 正式实验 1440 个有效 GPU 区间，CPU 内存及切换预算另行验证。M7 从源码安装 Shader/资产/许可，下一步为仓库外安装、完整复核、最终双平台制品检查。[M6 数值与复现](validation/M6.md)
+
+## 最终交接
+
+| 阶段 | 功能源码 | 后续证据提交或位置 |
+| --- | --- | --- |
+| M3 | `38ce072` | 独立 PR #4 的 `59d8f15`，保留原始验收范围 |
+| M4 | `8604864` | `fa37d1e`，仅文档与两张 JPEG |
+| M5 | `c0d8896` | `ffa6be4`，仅文档与三张 JPEG |
+| M6 | `b5942a9` | `7386456`，仅文档与逐帧 CSV 压缩文件 |
+| M7 | `452ede5` | 后续证据提交提供 M7.md，最终 Head、对应 ZIP 与 CI 结果登记于累计 PR 正文 |
+
+M7 最终修正自定义 RGBE 截断检测。M6 另已修正 M4 环境直接光控件与灯光折叠面板重复的 ImGui ID；M4 的原始场景数据仍可独立复现。M3 的 BRDF、HDR 及边界公式继续使用。M2-R3 已测量并减少模型载入后的 CPU 驻留，受控预算覆盖切换重叠；M0-R3 已将逐帧错误检查、同步读回和计时运行分开。
+
+本地测试及运行包步骤完成，Windows 打包制品可查。托管 macOS arm64 曾发生 runner 容量不足；M4 初次作业未执行，随后的同源码证据 Head 已通过。以最终 Head 的 Checks 判定最终 CI。最终评审从 [M7 复核和安装证据](validation/M7.md)、[22 项人工回归](USER_REGRESSION.md) 进入。全部代码停在累计 Draft，用户保留 main 的合并决定。[累计 Draft 与最终登记](https://github.com/Graham1019/PBR-RenderLab/pull/5)

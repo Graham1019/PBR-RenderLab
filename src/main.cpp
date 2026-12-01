@@ -1,5 +1,6 @@
 #include "cli.hpp"
 #include "renderer.hpp"
+#include "source_version.hpp"
 
 #include <exception>
 #include <iostream>
@@ -15,18 +16,30 @@ int main(int argc, char* argv[]) {
     try {
         const std::vector<std::filesystem::path> args(argv + 1, argv + argc);
         const auto options = renderlab::parseOptions(args);
+        if (options.version) {
+            std::cout << "source_sha=" << RENDERLAB_SOURCE_REVISION << "\nbuild_config=" << RENDERLAB_BUILD_CONFIG << '\n';
+            return 0;
+        }
         if (options.help) {
-            std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
+            std::cout << "Usage: pbr_renderlab [--scene NAME] [--assets DIRECTORY] [--model PATH] [--view MODE] [--ibl] [--shadow] [--ev VALUE] [--smoke [--frames N] [--capture FILE.ppm]]\n"
                          "       pbr_renderlab --help\n"
                          "  --scene NAME        geometry (default), triangle, assets or pbr\n"
                          "  --assets DIRECTORY  Runtime asset root (default: assets beside executable)\n"
                          "  --model PATH        Import a static glTF/GLB and select the assets scene\n"
                          "  --view MODE         Material view: lit, diffuse, specular, f0, base, metallic, roughness, ao, emissive, normal, mapped, uv\n"
                          "  --smoke             Draw and check pixels in a real OpenGL context\n"
+                         "  --receiver-pose POSE  With --scene pbr --shadow --smoke, check an orbit or zoom view of the single sphere and receiver\n"
+                         "  --ibl               Bake and enable static environment light (ibl-diffuse, ibl-specular views)\n"
+                         "  --shadow            Enable directional shadows and controls; --view shadow-depth previews the map\n"
+                         "  --shadow-filter MODE  off, hard or pcf (default); --shadow-size N: 256/512/1024/2048\n"
                          "  --no-normal-map     Start imported asset with normal mapping disabled\n"
                          "  --ev VALUE          Initial lighting exposure in stops [-4,4], default 0\n"
                          "  --capture FILE.ppm  Write the final smoke frame before UI and test fixtures\n"
                          "  --frames N          Exit after N smoke frames (positive integer, default 3)\n"
+                         "  --benchmark PRESET  Fixed 800x600 direct, ibl, shadow-hard, shadow-pcf or shadow-high experiment\n"
+                         "  --warmup N --samples N --output FILE.json  Write both frame CSV and JSON summary\n"
+                         "  --memory-check      Exercise model switches, resource budgets and failure recovery\n"
+                         "  --version           Show the source revision and build configuration without a window\n"
                          "  --help              Print usage without opening a window\n";
             return 0;
         }

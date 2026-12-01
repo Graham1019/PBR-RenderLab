@@ -38,12 +38,14 @@ public:
     void zoom(float scroll);
     void reset();
     void frameBounds(glm::vec3 low, glm::vec3 high, float aspect);
+    // Include additional geometry in the depth range about the current orbit target.
+    void includeClipBounds(glm::vec3 low, glm::vec3 high);
     void setHomeAngles(float yawDegrees, float pitchDegrees);
 
 private:
     glm::vec3 target_{0.0f, 0.8f, 0.0f};
     float homeDistance_ = 8.0f, minDistance_ = 1.5f, maxDistance_ = 30.0f;
-    float frameRadius_{};
+    float clipRadius_{};
     float homeYaw_ = 20.0f, homePitch_ = 19.0f;
     float yaw_ = 20.0f;
     float pitch_ = 19.0f;

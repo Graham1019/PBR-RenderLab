@@ -61,4 +61,6 @@ de87e74107df766ce68108801262bd8d53899414236b59810509a8fc2a51e288  mikktspace/mik
 17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0  mikktspace/mikktspace.h
 ```
 
-项目封装将 stb_image 限于内存 PNG/JPEG 解码，设置尺寸与临时分配上限。cgltf 使用带预算的解析分配器，并检查整数语法与可表示范围。[stb_image 配置](../third_party/stb/implementation.c) · [cgltf 配置](../third_party/cgltf/implementation.c)
+项目封装用同一固定版本的 stb_image 在内存中解码 glTF 的 PNG/JPEG 和独立环境的 Radiance HDR，设置尺寸与临时分配上限。cgltf 使用带预算的解析分配器，并检查整数语法与可表示范围。[stb_image 配置](../third_party/stb/implementation.c) · [cgltf 配置](../third_party/cgltf/implementation.c)
+
+M7 在 Actions 中固定 upload-artifact v7.0.2 的提交 `cf430e030ddbb5b0abf93d22962f4752f3646cd9` 以交付临时 CI 制品。macOS 包依赖系统框架，Windows x64 Release 按 CMake InstallRequiredSystemLibraries 确认的可再分发 VC 运行库安装。程序在包内以本地文件加载资产。[CI](../.github/workflows/build.yml) · [安装规则](../cmake/Install.cmake)

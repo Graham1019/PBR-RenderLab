@@ -1,0 +1,98 @@
+legacy CPU / version
+source_sha=6cc3cf50c66249ce670d04605fdcdc894cad586a-dirty
+build_config=Release
+10: 800x600 yaw=45.0000000 pitch=0.0000000 distance=4.5564971 near=2.3914337 far=6.7215605 depth=7.2435031 ndc=(-0.0986656,0.6201521,1.0795906)
+10: PBR camera test failure: Unoccluded receiver point lies outside the camera depth range
+0% tests passed, 1 tests failed out of 1
+
+legacy GPU / receiver-orbit
+OS=macOS build=Release
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+HDR 800x600 RGBA32F depthBits=32
+Receiver camera yaw=45 pitch=0 distance=4.5564971 near=2.39143372 far=6.72156048 probeNdc=-0.0986655922,0.620152107,1.07959062 framebuffer=800x600 pixel(bottom-left)=360,486 boardHit=-2.20054526,2.0049912,-1.6 sphereRayDistance=1.24045009 eyeDepth=7.24388838 expectedDepth=1.03982259 depth=1 HDR=0.0179999992,0.023,0.0320000015
+Error: Shadow assertion failed: receiver camera depth
+exit=1
+
+legacy GPU / receiver-zoom
+OS=macOS build=Release
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+HDR 800x600 RGBA32F depthBits=32
+Receiver camera yaw=-37 pitch=5 distance=3.96122837 near=1.79616487 far=6.12629175 probeNdc=0.170904979,-0.633002314,1.06490183 framebuffer=800x600 pixel(bottom-left)=468,110 boardHit=2.05180132,-2.09634238,-1.6 sphereRayDistance=1.1349293 eyeDepth=6.64699759 expectedDepth=1.0324947 depth=1 HDR=0.0179999992,0.023,0.0320000015
+Error: Shadow assertion failed: receiver camera depth
+exit=1
+
+debug CPU / version
+source_sha=6cc3cf50c66249ce670d04605fdcdc894cad586a
+build_config=Debug
+10: 800x600 yaw=45.0000000 pitch=0.0000000 distance=4.5564971 near=0.0362491 far=9.0876398 depth=7.2435031 ndc=(-0.0986656,0.6201521,0.9979609)
+10: 600x900 yaw=45.0000000 pitch=0.0000000 distance=4.5564971 near=0.0362491 far=9.0876398 depth=7.2435031 ndc=(-0.1973312,0.6201521,0.9979609)
+10: 1024x768 yaw=-40.0000000 pitch=4.0000000 distance=3.9612284 near=0.0362491 far=8.4923706 depth=6.4550886 ndc=(0.1714090,0.7582738,0.9972941)
+10: PBR layout, receiver projection, orbit, zoom, reset and resize PASS
+100% tests passed out of 14
+
+debug GPU / receiver-orbit
+OS=macOS build=Debug
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+HDR 800x600 RGBA32F depthBits=32
+Receiver camera yaw=45 pitch=0 distance=4.5564971 near=0.0362491384 far=9.08763981 probeNdc=-0.0986655922,0.620152107,0.997960857 framebuffer=800x600 pixel(bottom-left)=360,486 boardHit=-2.20054556,2.00499218,-1.6 sphereRayDistance=1.24045062 eyeDepth=7.24388859 expectedDepth=0.998980696 depth=0.998980582 HDR=0.279580921,0.268553615,0.251587659
+Shadow receiver camera HDR measured=0.279580921,0.268553615,0.251587659 expected=0.279581394,0.268554066,0.251588058 +/-0.0005
+Receiver camera assertions=9 PASS
+smoke passed: 2 drawn frames
+exit=0
+
+debug GPU / receiver-zoom
+OS=macOS build=Debug
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+HDR 800x600 RGBA32F depthBits=32
+Receiver camera yaw=-37 pitch=5 distance=3.96122837 near=0.0362491384 far=8.49237061 probeNdc=0.170904979,-0.633002314,0.997618483 framebuffer=800x600 pixel(bottom-left)=468,110 boardHit=2.05179739,-2.0963451,-1.6 sphereRayDistance=1.13493051 eyeDepth=6.64699547 expectedDepth=0.998809867 depth=0.998809814 HDR=0.25359112,0.245564938,0.233318999
+Shadow receiver camera HDR measured=0.25359112,0.245564938,0.233318999 expected=0.253590914,0.24556472,0.233318766 +/-0.0005
+Receiver camera assertions=9 PASS
+smoke passed: 2 drawn frames
+exit=0
+
+release CPU / version
+source_sha=6cc3cf50c66249ce670d04605fdcdc894cad586a
+build_config=Release
+10: 800x600 yaw=45.0000000 pitch=0.0000000 distance=4.5564971 near=0.0362491 far=9.0876398 depth=7.2435031 ndc=(-0.0986656,0.6201521,0.9979609)
+10: 600x900 yaw=45.0000000 pitch=0.0000000 distance=4.5564971 near=0.0362491 far=9.0876398 depth=7.2435031 ndc=(-0.1973312,0.6201521,0.9979609)
+10: 1024x768 yaw=-40.0000000 pitch=4.0000000 distance=3.9612284 near=0.0362491 far=8.4923706 depth=6.4550886 ndc=(0.1714090,0.7582738,0.9972941)
+10: PBR layout, receiver projection, orbit, zoom, reset and resize PASS
+100% tests passed out of 14
+
+release GPU / receiver-orbit
+OS=macOS build=Release
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+HDR 800x600 RGBA32F depthBits=32
+Receiver camera yaw=45 pitch=0 distance=4.5564971 near=0.0362491384 far=9.08763981 probeNdc=-0.0986655922,0.620152107,0.997960857 framebuffer=800x600 pixel(bottom-left)=360,486 boardHit=-2.20054556,2.00499218,-1.6 sphereRayDistance=1.24045062 eyeDepth=7.24388859 expectedDepth=0.998980696 depth=0.998980582 HDR=0.279580921,0.268553615,0.251587659
+Shadow receiver camera HDR measured=0.279580921,0.268553615,0.251587659 expected=0.279581394,0.268554066,0.251588058 +/-0.0005
+Receiver camera assertions=9 PASS
+smoke passed: 2 drawn frames
+exit=0
+
+release GPU / receiver-zoom
+OS=macOS build=Release
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+HDR 800x600 RGBA32F depthBits=32
+Receiver camera yaw=-37 pitch=5 distance=3.96122837 near=0.0362491384 far=8.49237061 probeNdc=0.170904979,-0.633002314,0.997618483 framebuffer=800x600 pixel(bottom-left)=468,110 boardHit=2.05179739,-2.0963451,-1.6 sphereRayDistance=1.13493051 eyeDepth=6.64699547 expectedDepth=0.998809867 depth=0.998809814 HDR=0.25359112,0.245564938,0.233318999
+Shadow receiver camera HDR measured=0.25359112,0.245564938,0.233318999 expected=0.253590914,0.24556472,0.233318766 +/-0.0005
+Receiver camera assertions=9 PASS
+smoke passed: 2 drawn frames
+exit=0

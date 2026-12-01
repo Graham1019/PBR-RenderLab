@@ -1,6 +1,6 @@
 # 材质输入与诊断显示
 
-M2 从 glTF 2.0 的 OPAQUE metallic-roughness 材质读取下列输入。采样、材质因子组合和显示编码都在真实的 OpenGL 4.1 Core 路径上运行。实现见 [CPU 材质与槽位](../src/asset.hpp)、[Texture2D 与场景上传](../src/asset_gpu.cpp)、[片段着色器](../assets/shaders/material.frag)。[glTF 2.0 材质规范](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials)
+从 glTF 2.0 的 OPAQUE metallic-roughness 材质读取下列输入。采样、材质因子组合和显示编码都在真实的 OpenGL 4.1 Core 路径上运行。实现见 [CPU 材质与槽位](../src/asset.hpp)、[Texture2D 与场景上传](../src/asset_gpu.cpp)、[片段着色器](../assets/shaders/material.frag)。[glTF 2.0 材质规范](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials)
 
 | 槽位与纹理单元 | GPU 内部格式 | 输入值与 glTF 默认值 |
 | --- | --- | --- |
@@ -23,9 +23,19 @@ display(x) = 12.92 × x                         (x ≤ 0.0031308)
 
 Metallic、Roughness、AO 和 UV0 直接输出数据值。UV0 用 R/G 显示 UV 的小数部分。世界法线、切线和副切线用 0.5 × direction + 0.5 编码到 RGB。LinearBaseColor 直接写入线性 RGB，BaseAlpha 将线性 alpha 复制到三个颜色通道，便于在 OPAQUE 的普通窗口中读回。例如 byte 128 经 sRGB RGB 采样为约 0.216，经未编码的线性诊断输出约为 byte 55。同一字节作为线性数据时约为 0.502，读回约为 byte 128。F0 直接输出三个线性反射率分量。这些数据视图均绕过场景曝光。
 
-## M3 光照使用的分量
+## 光照分量与调试视图
 
-Lit、Direct Diffuse、Direct Specular 都使用上述底色、m、r、世界位置和贴图法线。原始 r 出现在 Roughness 视图，参与 BRDF 的 rEff 有 0.1 下限。Lit 的 HDR 值由直接漫反射、直接镜面和表面 Emissive 相加得到。AO 单独保留为材质输入，供诊断及 M4 计划中的间接光照使用。关闭所有灯时，Lit 仅显示经曝光和色调映射的 Emissive。Emissive 材质预览始终显示自发光输入本身。展厅、导入模型和测试夹具使用同一套材质着色器。[BRDF 公式和取值范围](PBR_MODEL.md) · [HDR 与显示](HDR_PIPELINE.md)
+展厅、导入模型和数值夹具使用同一个材质程序。原始粗糙度出现在 Roughness 视图，直接光与环境光均沿用 `rEff = clamp(r, 0.1, 1)` 和 `alpha = rEff²`。法线图启用时，所有表面光照都使用同一世界空间贴图法线。阴影深度由实际三角形位置产生。F0 采用 `mix(vec3(0.04), linearBaseColor, metallic)`。[直接光 BRDF](PBR_MODEL.md) · [材质 Shader](../assets/shaders/material.frag)
+
+| 面板视图 | 进入相应显示路径的值 |
+| --- | --- |
+| Lit / Combined | 各光源的直接漫反射与镜面反射、漫反射 IBL、镜面 IBL 和表面 emissive 相加，结果为线性 HDR。 |
+| Direct Diffuse / Direct Specular | 各光源相应的实际出射贡献，包含入射颜色、强度、距离衰减（点光源）与 N·L。启用阴影时，方向光的这两项乘以深度比较或 PCF 得到的可见度。 |
+| Diffuse IBL | `(1−F0) × (1−m) × c × irradianceOverPi × AO × environmentIntensity`。卷积在当前 context 初始化时执行一次。纹理存 E/π，运行时按世界空间法线查表。 |
+| Specular IBL | 按反射方向与有效粗糙度取预过滤环境，再乘 `(F0 × LUT.r + LUT.g) × environmentIntensity`。该项保留完整环境镜面贡献；首版未实现镜面遮蔽。 |
+| F0、Base Color、Emissive 及其他输入视图 | F0 显示线性反射率，Base Color 与 Emissive 预览显示编码后的颜色，其余遵循各输入的数据语义。 |
+
+前四行中的光照视图均通过曝光、色调映射和一次 sRGB 输出编码。材质输入视图走默认 framebuffer。启用环境时，Lit 的远景与表面照明共用逆向 Y 轴旋转；背景开关只控制远景绘制。阴影只调制对应方向光的直接贡献。AO 只进入漫反射 IBL。全部直接和环境照明关闭时，表面仅保留 emissive，零发射材质为黑色。[HDR 显示](HDR_PIPELINE.md) · [环境积分](IBL.md) · [方向阴影](SHADOWS.md)
 
 ## 切线与非均匀缩放
 
@@ -35,8 +45,10 @@ Lit、Direct Diffuse、Direct Specular 都使用上述底色、m、r、世界位
 
 ## 上传、共享与析构
 
-AssetGpu 按 CPU 图片实体、sRGB/Linear 语义和实际 min/mag/wrapS/wrapT 四项设置共享纹理。同一图片在 Base Color 和 Emissive 可复用同一 sRGB 对象，在 MR 和 AO 可复用一个线性对象。两类格式分别上传。资源表限于单个资产实例。每场景纹理存储上限 512 MiB，按有效格式、采样器副本、每级 mip 的 RGBA8 尺寸累计，超过上限的上传会给出图片来源。每个 mesh primitive 上传一次，多个节点的绘制仅改变模型矩阵和法线矩阵。
+AssetGpu 按 CPU 图片实体、sRGB/Linear 语义和实际 min/mag/wrapS/wrapT 四项设置共享纹理。同一图片在 Base Color 和 Emissive 可复用同一 sRGB 对象，在 MR 和 AO 可复用一个线性对象。两类格式分别上传。资源表限于单个资产实例。模型纹理存储上限 512 MiB，按有效格式、采样器副本、每级 mip 的 RGBA8 尺寸累计。上传计划另查当前模型与候选模型的纹理和 VBO/EBO 总字节，上限 640 MiB。预算超限在候选上传之前报告。每个 mesh primitive 上传一次，多个节点的绘制仅改变模型矩阵和法线矩阵。
 
-缺省 sampler 使用 LINEAR_MIPMAP_LINEAR、LINEAR 和两个方向的 REPEAT。显式 minFilter 支持最近、线性及四种带 mipmap 的组合，magFilter 支持最近和线性，wrap 支持 REPEAT、MIRRORED_REPEAT、CLAMP_TO_EDGE。仅需要 mipmap 时生成整条链。上传期间临时解除 pixel unpack buffer，设置 alignment=1、row length/skip=0，结束后恢复先前的 unpack 参数、缓冲以及活动单元的二维纹理绑定。材质绘制占用纹理单元 0–4，绘制结束后解绑这些单元并返回活动单元 0，program 和 VAO 均解绑。
+缺省 sampler 使用 LINEAR_MIPMAP_LINEAR、LINEAR 和两个方向的 REPEAT。显式 minFilter 支持最近、线性及四种带 mipmap 的组合，magFilter 支持最近和线性，wrap 支持 REPEAT、MIRRORED_REPEAT、CLAMP_TO_EDGE。仅需要 mipmap 时生成整条链。上传期间临时解除 pixel unpack buffer，设置 alignment=1、row length/skip=0，结束后恢复先前的 unpack 参数、缓冲以及活动单元的二维纹理绑定。导入模型的五个材质槽使用单元 0–4，绘制结束后解绑这些槽并返回活动单元 0。环境漫反射图、镜面预过滤图、BRDF LUT 分别使用单元 5、6、7，天空用 8，方向光深度图用 9。阴影 pass 开始前解除单元 9 的深度纹理绑定。
 
 Texture2D 独占一个纹理名。构造成功取得所有权，上传途中出错由构造委托完成清理。移动赋值释放旧名，自移动保留原对象。Uniform 记录 program 实例的弱身份，随 program 移动继续有效。所属 program 析构后，上传会被拒绝，即使驱动随后复用了数字名称。GPU 对象在创建它们的 context 仍为 current 时逆序释放。可复现的所有权、采样器共享、部分构造失败和销毁检查见 [硬件回归](../src/ownership_smoke.cpp)。
+
+`AssetMetadata` 保留展示所需的材质、图像尺寸、计数和包围盒。上传结束释放 CPU 解码像素、顶点与索引；已上传对象继续共享纹理和网格。模型切换先构建候选资源并计算取景和灯光，成功后替换显示模型。[内存预检与元数据](../src/asset_memory.cpp) · [生产上传](../src/asset_gpu.cpp) · [资源切换验证](../src/memory_smoke.cpp)

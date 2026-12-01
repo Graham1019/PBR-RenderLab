@@ -10,3 +10,5 @@ assets/models/**/*.jpg binary
 third_party/cgltf/* text eol=lf
 third_party/stb/* text eol=lf
 third_party/mikktspace/* text eol=lf
+assets/environments/*.hdr binary
+assets/environments/*.txt text eol=lf

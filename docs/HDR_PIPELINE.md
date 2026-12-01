@@ -28,4 +28,4 @@ EV 默认 0，可调 [−4,4]。选择 Clamp 对照时第二步之后取 min(exp
 
 Lit、Direct Diffuse、Direct Specular 走两次绘制。F0 输出线性反射率数值。Base Color 和 Emissive 预览直接对线性色值做一次 sRGB 编码。金属度、粗糙度、AO、法线、切线、UV 继续使用既有诊断编码。这些诊断与历史三角形、几何场景直接绘制到默认 framebuffer。背景清屏颜色只覆盖空像素。
 
-M4 计划在片段材质求值后、曝光之前加入间接项，输入包括线性 HDR 环境、环境 cubemap、漫反射辐照度、按粗糙度预过滤的镜面 mip 链及 BRDF 积分 LUT，并为 AO 定义间接遮蔽约定。M5 计划在相应直接光源的贡献上应用阴影可见性。两者都可沿用显示 Pass。[阶段路线](ROADMAP.md) · [OpenGL 4.1 Core 规范](https://registry.khronos.org/OpenGL/specs/gl/glspec41.core.pdf)
+M4 在片段材质求值后、曝光之前加入间接项，输入包括线性 HDR 环境、环境 cubemap、漫反射辐照度、按粗糙度预过滤的镜面 mip 链及 BRDF 积分 LUT，并为 AO 定义间接遮蔽约定。M5 在相应直接光源的贡献上应用阴影可见性。两者都可沿用显示 Pass。[阶段路线](ROADMAP.md) · [OpenGL 4.1 Core 规范](https://registry.khronos.org/OpenGL/specs/gl/glspec41.core.pdf)
