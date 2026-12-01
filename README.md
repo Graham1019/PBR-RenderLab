@@ -21,7 +21,7 @@ WaterBottle 使用微软发布的 CC0 模型及其原始材质贴图。可在 **
 | 阅读或操作 | 入口 |
 | --- | --- |
 | 环境配置、Windows MSVC、仓库外启动、CLI | [构建与运行](docs/BUILD.md) |
-| 时域坐标、运动、重投影、质量与人工检查 | [时域契约](docs/TEMPORAL.md) · [TAA 对照](docs/validation/temporal/QUALITY.md) · [十项人工验收](docs/TEMPORAL_ACCEPTANCE.md) |
+| 时域坐标、运动、重投影、质量与人工检查 | [时域契约](docs/TEMPORAL.md) · [TAA 对照](docs/validation/temporal/QUALITY.md) · [冻结运行包及实测](docs/validation/temporal/T6.md) · [十项人工验收](docs/TEMPORAL_ACCEPTANCE.md) |
 | 微表面模型、范围、灯光单位和数据诊断 | [PBR 模型](docs/PBR_MODEL.md) · [材质约定](docs/MATERIAL_CONVENTIONS.md) |
 | 两次绘制、资源所有权和像素域 | [HDR 管线](docs/HDR_PIPELINE.md) · [架构](docs/ARCHITECTURE.md) |
 | double 对照、实机浮点读回、故障注入、十二项验收 | [M3 验证](docs/validation/M3.md) |

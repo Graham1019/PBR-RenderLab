@@ -19,3 +19,7 @@ python3 tests/run_benchmark_checks.py "$app" --output build/experiments/release
 八槽 query ring 以至少三个 poll 时隙的延迟读取，先查 GL_QUERY_RESULT_AVAILABLE，再请求 64 位结果。所有槽未就绪时跳过该帧 GPU 计时，保留 CPU 数据。末尾最多追加 16 帧有限排空；未完成、环满或超出计数域的样本保留空值与状态。普通交互/数值验证继续运行 GL 检查，采样期间关闭逐帧 glGetError、debug 回调、ImGui、像素读回、截图与强制同步。[实现](../src/benchmark.cpp) · [规范](https://registry.khronos.org/OpenGL/extensions/ARB/ARB_timer_query.txt) · [实机测量](validation/M6.md)
 
 上传计划按 GPU 网格、纹理颜色域、sampler 组合与各 mip 大小计算逻辑字节。单资产纹理上限 512 MiB，新旧模型的几何和纹理在切换时合计上限 640 MiB。候选与旧模型同时存在以支持失败恢复，只有新上传和取景均成功才切换。成功上传后保留 GPU 网格、节点绘制矩阵以及 UI 使用的材质和图像元数据；CPU 解码图像、顶点和索引释放。驱动内部对象、静态 IBL/阴影/HDR 附件、解码器工作区和进程 RSS 分别计量。[上传计划与元数据](../src/asset_memory.cpp) · [真实切换夹具](../src/memory_smoke.cpp)
+
+## T5 时域成本
+
+时域场景采用 24 个不透明刚体，固定 800×600、正视相机和逐帧 1/60 s 的运动轨迹。Off、零抖动 Motion MRT 与完整 TAA 按同一轨迹各自完成渲染。以独立进程测量总绘制、场景、时域 resolve 和最后的显示映射，GPU 查询不嵌套。一次本机共享桌面测量记录 2304 帧，1797 个有效 GPU 值。完整 TAA 与 Off 的 GPU P50/P95 分别为 0.1990/0.3371 ms 和 0.1956/0.2632 ms。TAA 的 resolve 为 0.0448/0.0656 ms。显示映射短区间大量计数失效，逐轮数据与实际后台负载见记录。[T5 测量与命令](validation/temporal/T5-timings.md) · [图像质量对照](validation/temporal/QUALITY.md)
