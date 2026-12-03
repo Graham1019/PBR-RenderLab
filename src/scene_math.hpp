@@ -45,10 +45,11 @@ public:
     void setHomeAngles(float yawDegrees, float pitchDegrees);
 
 private:
+    static constexpr float homeFovDegrees = 48.f;
     glm::vec3 target_{0.0f, 0.8f, 0.0f};
     float homeDistance_ = 8.0f, minDistance_ = 1.5f, maxDistance_ = 30.0f;
     float clipRadius_{};
-    float fov_ = 48.f;
+    float fov_ = homeFovDegrees;
     float homeYaw_ = 20.0f, homePitch_ = 19.0f;
     float yaw_ = 20.0f;
     float pitch_ = 19.0f;

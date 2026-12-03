@@ -86,7 +86,7 @@ void OrbitCamera::reframeAspect(float oldAspect, float newAspect) {
     if (!(oldAspect > 0 && newAspect > 0) || !std::isfinite(oldAspect) || !std::isfinite(newAspect))
         throw std::invalid_argument("Framing requires finite positive aspect ratios");
     const auto fit = [](float aspect) {
-        return std::sin(std::atan(std::tan(glm::radians(24.f)) * std::min(1.f, aspect)));
+        return std::sin(std::atan(std::tan(glm::radians(0.5f * homeFovDegrees)) * std::min(1.f, aspect)));
     };
     const float scale = fit(oldAspect) / fit(newAspect);
     homeDistance_ *= scale;
@@ -100,7 +100,7 @@ void OrbitCamera::setFov(float degrees) {
 }
 
 void OrbitCamera::reset() {
-    fov_ = 48.f;
+    fov_ = homeFovDegrees;
     yaw_ = homeYaw_;
     pitch_ = homePitch_;
     distance_ = homeDistance_;
@@ -130,7 +130,7 @@ double framingRadius(glm::vec3 low, glm::vec3 high) {
 void OrbitCamera::frameBounds(glm::vec3 low, glm::vec3 high, float aspect) {
     const double radius = framingRadius(low, high);
     if (!(aspect > 0 && std::isfinite(aspect))) throw std::invalid_argument("Invalid framing aspect ratio");
-    const double halfAngle = std::atan(std::tan(glm::radians(0.5 * fovDegrees())) * std::min(1.0, double(aspect)));
+    const double halfAngle = std::atan(std::tan(glm::radians(0.5 * homeFovDegrees)) * std::min(1.0, double(aspect)));
     const double home = 1.07 * radius / std::sin(halfAngle);
     if (8 * home > radius * 1e6) throw std::invalid_argument("Aspect ratio exceeds float framing precision");
     target_ = glm::vec3(0.5 * (glm::dvec3(low) + glm::dvec3(high)));
