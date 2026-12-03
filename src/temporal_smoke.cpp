@@ -340,6 +340,23 @@ void verifyTemporalReprojection(const std::filesystem::path& assets) {
     probe.expect("uncovered stationary region accepted", resolvedPixel(probe.target, center-15, center).reason, 0);
     probe.expect("moving foreground accepted", resolvedPixel(probe.target, center+16, center).reason, 0);
     probe.expect("background rejects", resolvedPixel(probe.target, 1, 1).reason, 2);
+    // Observe the same completed scene in all three diagnostic presentations.
+    // Its newly exposed sheet has valid motion AND mismatched previous depth.
+    const Presenter presenter(assets / "shaders");
+    const auto expectPreview = [&](const char* label, int x, std::array<int, 3> expected) {
+        std::array<GLubyte, 4> pixel{};
+        glReadBuffer(GL_BACK);
+        glReadPixels(x, center, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        for (std::size_t c = 0; c < expected.size(); ++c)
+            probe.expect(label, pixel[c], expected[c], 2);
+    };
+    presenter.drawMotion(probe.target, false);
+    expectPreview("exposed stationary velocity RGB", center, {128, 128, 128});
+    expectPreview("rightward foreground velocity RGB", center+16, {255, 128, 128});
+    presenter.drawMotion(probe.target, true);
+    expectPreview("exposed valid motion RGB", center, {26, 217, 46});
+    resolver.drawReasons(probe.target);
+    expectPreview("exposed depth rejection RGB", center, {237, 51, 51});
     commit();
 
     // Place the previous near sheet's right edge exactly at raw x=33.0 px,
