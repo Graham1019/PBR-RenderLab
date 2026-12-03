@@ -1,0 +1,6 @@
+Microsoft Visual C++ Runtime
+The unmodified Microsoft runtime DLLs in the Windows Release distribution
+come from the x64 Microsoft.VC*.CRT directory of Visual Studio 2022.
+The applicable Visual Studio Software License Terms and REDIST list govern redistribution.
+https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+https://visualstudio.microsoft.com/license-terms/

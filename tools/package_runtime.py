@@ -15,6 +15,10 @@ import tempfile
 import zipfile
 
 
+sys.dont_write_bytecode = True
+from runtime_provenance import architecture, candidate_inputs, check_candidate, clean_revision
+
+
 MANIFEST = "runtime-manifest.json"
 # Pin original binary downloads. For license source comparisons only, normalize Git
 # checkout line endings. The package manifest records the exact delivered bytes.
@@ -110,11 +114,21 @@ def check_executable(root, system):
             raise ValueError("Relocated executable failed its CLI check")
 
 
-def verify(root):
+def verify(root, trusted_inputs=None):
     data = json.loads((root/MANIFEST).read_text(encoding="utf-8"))
     records = inventory(root)
-    if data.get("schema") != 1 or data.get("files") != records:
+    if data.get("schema") not in (1, 2) or data.get("files") != records:
         raise ValueError(f"Package inventory or byte hashes differ from {MANIFEST}")
+    if trusted_inputs is not None and (data.get("schema") != 2 or data.get("provenance") != trusted_inputs):
+        raise ValueError("Package provenance differs from the independent build and Git records")
+    if data["schema"] == 2:
+        inputs = data["provenance"]
+        check_candidate(root, records, inputs, LICENSE_HASHES)
+        exe = root / ("pbr_renderlab.exe" if data["system"] == "Windows" else "pbr_renderlab")
+        if (data["source"], data["config"]) != (inputs["build"]["source"], inputs["build"]["config"]):
+            raise ValueError("Package identity differs from the build receipt")
+        if data["architecture"] != architecture(exe, data["system"]):
+            raise ValueError("Package architecture differs from the executable")
     check_contents(root, data["system"], records)
     if binary_stamp(root, data["system"]) != (data["source"], data["config"]):
         raise ValueError("Installed executable's compiled identity disagrees with the package manifest")
@@ -128,18 +142,19 @@ def verify(root):
     return data
 
 
-def installed_manifest(config, root):
+def installed_manifest(config, root, inputs=None):
     # Check every source runtime input against the file installed from it.
     source = Path(__file__).resolve().parents[1]
-    assets = source/"assets"
-    for original in assets.rglob("*"):
-        if not original.is_file() or any(part.startswith(".") for part in original.relative_to(assets).parts):
-            continue
-        installed = root / original.relative_to(source)
-        if not installed.is_file() or digest(installed) != digest(original):
-            raise ValueError(f"Installation omitted or changed source resource {original.relative_to(source)}")
-    if digest(root/"RUN_PACKAGE.md") != digest(source/"docs"/"RUN_PACKAGE.md"):
-        raise ValueError("Installed run instructions differ from the checkout")
+    if inputs is None:
+        assets = source/"assets"
+        for original in assets.rglob("*"):
+            if not original.is_file() or any(part.startswith(".") for part in original.relative_to(assets).parts):
+                continue
+            installed = root / original.relative_to(source)
+            if not installed.is_file() or digest(installed) != digest(original):
+                raise ValueError(f"Installation omitted or changed source resource {original.relative_to(source)}")
+        if digest(root/"RUN_PACKAGE.md") != digest(source/"docs"/"RUN_PACKAGE.md"):
+            raise ValueError("Installed run instructions differ from the checkout")
     records = inventory(root)
     system = platform.system()
     check_contents(root, system, records)
@@ -147,6 +162,12 @@ def installed_manifest(config, root):
     if binary_config != config:
         raise ValueError(f"Requested {config}, installed executable reports {binary_config}")
     data = {"schema": 1, "source": source_id, "system": system, "config": binary_config, "files": records}
+    if inputs is not None:
+        if source_id != inputs["build"]["source"]:
+            raise ValueError(f"Expected source {inputs['build']['source']}, executable reports {source_id}")
+        check_candidate(root, records, inputs, LICENSE_HASHES)
+        exe = root / ("pbr_renderlab.exe" if system == "Windows" else "pbr_renderlab")
+        data.update(schema=2, provenance=inputs, architecture=architecture(exe, system))
     (root/MANIFEST).write_text(json.dumps(data, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
 
 
@@ -155,6 +176,8 @@ def make_package(build, config, prefix, archive, expected_source=None):
         raise ValueError("Place the .zip archive outside the installation directory")
     if platform.system() == "Windows" and config.lower() == "debug":
         raise ValueError("The redistributable Windows package uses the release CRT. Build with --config Release.")
+    repo = Path(__file__).resolve().parents[1]
+    inputs = candidate_inputs(repo, expected_source, build, config, platform.system()) if expected_source else None
     previous = None
     if prefix.exists() and any(prefix.iterdir()):
         previous = verify(prefix)  # Update only an intact installation produced by this tool.
@@ -163,10 +186,8 @@ def make_package(build, config, prefix, archive, expected_source=None):
     with tempfile.TemporaryDirectory(prefix="pbr-package-", dir=prefix.parent) as temp:
         stage = Path(temp)/"install"
         subprocess.run(["cmake", "--install", str(build), "--config", config, "--prefix", str(stage)], check=True)
-        installed_manifest(config, stage)
-        data = verify(stage)
-        if expected_source is not None and data["source"] != expected_source:
-            raise ValueError(f"Expected source {expected_source}, executable reports {data['source']}")
+        installed_manifest(config, stage, inputs)
+        data = verify(stage, inputs)
         # Use a fixed ZIP header time and canonical permissions. The same input
         # files on the same zlib build produce identical archive bytes.
         with tempfile.TemporaryDirectory(prefix="pbr-archive-", dir=archive.parent) as archive_temp:
@@ -183,7 +204,10 @@ def make_package(build, config, prefix, archive, expected_source=None):
             relocated = Path(temp)/"复验 moved ZIP"
             relocated.mkdir()
             subprocess.run(["cmake", "-E", "tar", "xf", str(packed)], check=True, cwd=relocated)
-            verify(relocated)
+            if verify(relocated, inputs) != data:
+                raise ValueError("Final ZIP differs from verified installed payload")
+            if expected_source:
+                clean_revision(repo, expected_source)
             # The archive and directory have already passed independent extraction/CLI checks.
             os.replace(packed, archive)
             old = Path(temp)/"old verified install"
@@ -210,9 +234,15 @@ def main():
     parser.add_argument("--verify", type=Path, metavar="EXTRACTED_DIRECTORY")
     args = parser.parse_args()
     if args.verify:
-        if any((args.build, args.config, args.prefix, args.archive, args.expect_source)):
-            parser.error("use --verify separately from installation options")
-        verify(args.verify.resolve())
+        if any((args.config, args.prefix, args.archive)) or bool(args.build) != bool(args.expect_source):
+            parser.error("--verify accepts --build and --expect-source together for independent verification")
+        root = args.verify.resolve()
+        inputs = None
+        if args.expect_source:
+            _, config = binary_stamp(root, platform.system())
+            inputs = candidate_inputs(Path(__file__).resolve().parents[1], args.expect_source, args.build.resolve(),
+                                      config, platform.system())
+        verify(root, inputs)
         return
     if not all((args.build, args.config, args.prefix, args.archive)):
         parser.error("installation requires --build, --config, --prefix and --archive")

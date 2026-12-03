@@ -44,14 +44,37 @@ if(MSVC)
         message(FATAL_ERROR "Cannot locate Visual Studio's x64 redistributable release CRT")
     endif()
     install(FILES ${renderlab_crt} DESTINATION . CONFIGURATIONS Release RelWithDebInfo MinSizeRel)
-    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/MSVC-Runtime.txt" CONTENT [=[
-Microsoft Visual C++ Runtime
-The unmodified Microsoft runtime DLLs in the Windows Release distribution
-come from the x64 Microsoft.VC*.CRT directory of Visual Studio 2022.
-The applicable Visual Studio Software License Terms and REDIST list govern redistribution.
-https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
-https://visualstudio.microsoft.com/license-terms/
-]=])
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/generated/MSVC-Runtime.txt" DESTINATION assets/licenses
+    install(FILES "${PROJECT_SOURCE_DIR}/docs/MSVC-Runtime.txt" DESTINATION assets/licenses
         CONFIGURATIONS Release RelWithDebInfo MinSizeRel)
+endif()
+
+if(RENDERLAB_CANDIDATE_SOURCE)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    # Capture the actual x64 redistributables selected by the installed toolchain.
+    set(crt_json "")
+    foreach(runtime IN LISTS renderlab_crt)
+        file(SHA256 "${runtime}" runtime_hash)
+        get_filename_component(runtime_name "${runtime}" NAME)
+        string(APPEND crt_json ",\"${runtime_name}\":\"${runtime_hash}\"")
+    endforeach()
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/candidate-crt.json.inc" "${crt_json}")
+    add_custom_command(TARGET pbr_renderlab POST_BUILD
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_provenance.py" "${CMAKE_CURRENT_BINARY_DIR}"
+        COMMAND "${CMAKE_COMMAND}" "-DEXE=$<TARGET_FILE:pbr_renderlab>"
+            "-DREVISION=${RENDERLAB_CANDIDATE_SOURCE}" "-DCONFIG=$<CONFIG>"
+            "-DCOMPILER=${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+            "-DDEPS=${CMAKE_CURRENT_BINARY_DIR}/candidate-deps.json"
+            "-DCRT_RECEIPT=${CMAKE_CURRENT_BINARY_DIR}/candidate-crt.json.inc"
+            "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/candidate-link-$<CONFIG>.json"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CandidateLink.cmake" VERBATIM)
+endif()
+
+if(BUILD_TESTING AND RENDERLAB_CANDIDATE_SOURCE)
+    add_executable(renderlab_package_wrong_version tests/package_wrong_version.cpp)
+    renderlab_target_defaults(renderlab_package_wrong_version)
+    target_compile_definitions(renderlab_package_wrong_version PRIVATE RENDERLAB_BUILD_CONFIG="$<CONFIG>")
+    add_test(NAME package.provenance COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/package_provenance.py" "${CMAKE_CURRENT_BINARY_DIR}"
+        "$<CONFIG>" "$<TARGET_FILE:renderlab_package_wrong_version>")
+    set_tests_properties(package.provenance PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
 endif()
