@@ -63,3 +63,9 @@ M7 最终修正自定义 RGBE 截断检测。M6 另已修正 M4 环境直接光�
 T5 分配失败复核将 R8 候选的最后一次 glTexImage2D 定向转发为非法 target，实际驱动产生 0x500。日志含错误码，旧目标收到并读回 7，候选的 3 FBO 和纹理均释放，错误队列清空后继续 resolve；T5 资源断言合计 15 项。独占双锁下完成桌面负载组 24 进程、2304 帧。采样前其他桌面活动对应 GPU 利用率 16%；分项显示 pass 有大量无效读数，独立分轮结果不可相加。[资源实际读回](validation/temporal/T5-resource.txt)
 
 **T6** 冻结源码 `b2cd5080cac2dd3f89760c99278969c90d1ce293`。本机 Debug 和 Release 各 16/16 CTest、57 个 GPU／窗口／内存进程通过。Release 重新采集了全部 256 个质量参考与对照帧，三项微小浮点差异均低于报告显示精度。macOS arm64、Windows MSVC x64 Release 两个包均有逐文件清单并嵌入同一冻结源码；Mac ZIP 在仓库外中文空格目录从四个代表入口成功启动。Windows 真机 GPU、原生零尺寸和安静桌面补测仍待实测，十项时域人工验收均 Pending。阶段检查点依次为 T0 `85cebeb`、T1 `9dcab29`、T2 `0f47c56`、T3 `3d20811`、T4 `2ff73ae`、T5 `91de5cb`／`05524a5`／`c8188d7`、T6 `b2cd508`。源码之后的证据提交和最新 CI 登记在 Draft PR。下一步由用户打开运行包并填写十项实际体验。[冻结、SHA、平台与复现](validation/temporal/T6.md) · [T5 原始计时](validation/temporal/T5-timings.md) · [Draft PR #6](https://github.com/Graham1019/PBR-RenderLab/pull/6)
+
+## T6.1 审查修复与候选（2026-12-03）
+
+本轮 fetch 后确认 main 为 `e2bcbaa`，原 Draft PR #6 head 为 `89d1f40`。在原功能分支修复 4 项 P2 和 2 项 P3，最终运行源码冻结于 `8fa0b28123833f0422962b79aad490cd081a81d8`。Mac Debug、Release 各通过 17 项 CTest、61 个图形／窗口／内存进程；640 个质量图像与原候选逐字节相同。冻结 PR CI 的 macOS Debug 和 Windows MSVC Release 均通过，两个新 Release ZIP 已核对来源、逐文件清单、整包 SHA-256 和迁移运行。Windows 四场景使用 llvmpipe，真机 GPU 待验。[六项修复、提交与制品](validation/temporal/T6.1.md)
+
+原 `b2cd508` Mac 候选十项人工验收和独立包六个子项均由用户确认 PASS。新候选十项均 Pending。合并状态 HOLD，等待独立复审与新候选验收。[人工记录](TEMPORAL_ACCEPTANCE.md) · [Draft PR #6](https://github.com/Graham1019/PBR-RenderLab/pull/6)
