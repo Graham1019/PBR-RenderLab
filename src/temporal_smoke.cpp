@@ -1,4 +1,5 @@
 #include "temporal_smoke.hpp"
+#include "temporal_allocation_fault.hpp"
 
 #include "asset_gpu.hpp"
 #include "hdr.hpp"
@@ -482,27 +483,7 @@ bool allReleased(const TargetNames& names) {
            !glIsRenderbuffer(names.depth);
 }
 
-// Fail late, while allocating the candidate's R8 reason texture. Every earlier
-// attachment uses the real GL function. GL_ARRAY_BUFFER is invalid for TexImage2D.
-struct BadReasonAllocation {
-    static inline PFNGLTEXIMAGE2DPROC real{};
-    static inline GLint texture{}, fbo{};
-    static void GLAD_API_PTR allocate(GLenum target, GLint level, GLint format, GLsizei w, GLsizei h,
-                                      GLint border, GLenum channels, GLenum type, const void* data) {
-        if (format == GL_R8) {
-            glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
-            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
-            target = GL_ARRAY_BUFFER;
-        }
-        real(target, level, format, w, h, border, channels, type, data);
-    }
-    BadReasonAllocation() {
-        texture = fbo = 0;
-        real = glTexImage2D;
-        glTexImage2D = allocate;
-    }
-    ~BadReasonAllocation() { glTexImage2D = real; }
-};
+using testing::BadReasonAllocation;
 
 class ShaderVariant {
 public:

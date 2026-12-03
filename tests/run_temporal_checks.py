@@ -127,6 +127,8 @@ def main():
                                 directory, output, "temporal-native", 0,
                                 ["scene=temporal", "exit=Escape", "macOS temporal resize focus and Escape PASS"])
             check_native_trace(trace)
+            run_command([str(exe.with_name("renderlab_window_temporal_retry"))], directory, output,
+                        "allocation-retry", 0, ["macOS temporal allocation retry PASS"])
             for view in ("lit", "base", "diffuse"):
                 run_command([str(exe.with_name("renderlab_window_temporal_freeze")), view], directory, output,
                             "freeze-" + view, 0, ["macOS freeze pixels " + view + " PASS"])

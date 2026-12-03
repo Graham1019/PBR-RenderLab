@@ -124,6 +124,21 @@ Dimensions dimensions(GLFWwindow* window) {
     return d;
 }
 
+const char* targetFormatName(GLenum format) {
+    switch (format) {
+    case GL_RGBA8: return "RGBA8";
+    case GL_RGBA16F: return "RGBA16F";
+    case GL_RGBA32F: return "RGBA32F";
+    default: return "unallocated";
+    }
+}
+
+const char* targetLayoutName(GLenum format, bool motion, bool history) {
+    if (format == GL_RGBA8) return "display data";
+    if (history) return "TAA history";
+    return motion ? "motion MRT" : "HDR only";
+}
+
 class DiagnosticPanel {
     DiagnosticPanel() = default;
 
@@ -172,7 +187,7 @@ public:
                     ImGui::Checkbox("Clamp instead of Reinhard", &clampMode);
                     if (target.color())
                         ImGui::Text("HDR: %d x %d %s + depth%d", target.width(), target.height(),
-                                    target.format() == GL_RGBA16F ? "RGBA16F" : "RGBA32F", target.depthBits());
+                                    targetFormatName(target.format()), target.depthBits());
                 } else ImGui::TextUnformatted("Data view / exposure bypass");
             }
             if (scene) {
@@ -583,6 +598,53 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         const bool needsTarget = lighting || cachedData;
         const bool newTargets = needsTarget && (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight ||
             hdr.format() != targetFormat || bool(hdr.motion()) != motion || hdr.hasHistory() != resolve);
+        const auto presentData = [&] {
+            hdr.bindRead();
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glDrawBuffer(GL_BACK);
+            glDisable(GL_SCISSOR_TEST);
+            glDisable(GL_FRAMEBUFFER_SRGB);
+            glBlitFramebuffer(0, 0, hdr.width(), hdr.height(), 0, 0, size.fbWidth, size.fbHeight,
+                              GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        };
+        const TargetRequest request{size.fbWidth, size.fbHeight, targetFormat, motion, resolve};
+        // The suppression belongs to one continuous request, even when switching
+        // back to a configuration already satisfied by the retained framebuffer.
+        if (!needsTarget || failedTarget != request || previousAa != aa) failedTarget.reset();
+        if (newTargets) {
+            if (!failedTarget) {
+                try {
+                    hdr.resize(size.fbWidth, size.fbHeight, targetFormat, motion, resolve);
+                } catch (const std::runtime_error& e) {
+                    if (!panel || options.smoke || options.runFrames) throw;
+                    failedTarget = request;
+                    targetError = e.what();
+                    std::cerr << "Retaining previous framebuffer: " << targetError << std::endl;
+                }
+            }
+            if (failedTarget) {
+                beginSceneFrame(size);
+                if (hdr.format() == GL_RGBA8) presentData();
+                else if (hdr.color()) presenter->drawColor(hdr.hasHistory() ? hdr.historyColor() : hdr.color(),
+                                                          size.fbWidth, size.fbHeight, ev, clampMode);
+                ImGui::Begin("Framebuffer allocation");
+                ImGui::Text("Requested: %d x %d %s (%s)", size.fbWidth, size.fbHeight,
+                            targetFormatName(targetFormat), targetLayoutName(targetFormat, motion, resolve));
+                if (hdr.color())
+                    ImGui::Text("Retained: %d x %d %s (%s)", hdr.width(), hdr.height(), targetFormatName(hdr.format()),
+                                targetLayoutName(hdr.format(), hdr.motion() != 0, hdr.hasHistory()));
+                else ImGui::TextUnformatted("Retained: no drawable target");
+                ImGui::TextWrapped("%s. Resize or reselect the AA mode after leaving it.", targetError.c_str());
+                ImGui::End();
+                renderPanel();
+                glfwSwapBuffers(window);
+                glfwWaitEventsTimeout(.08);
+                continue;
+            }
+            std::cout << "HDR " << hdr.width() << 'x' << hdr.height() << ' ' << targetFormatName(hdr.format())
+                      << " depthBits=" << hdr.depthBits() << std::endl;
+        }
         const char* invalidate = nullptr;
         if (restoring) invalidate = "drawable restored";
         else if (previousAa != aa || previousPreview != temporalView) invalidate = "AA / diagnostic view";
@@ -598,16 +660,6 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         }
         restoring = false;
         revision = currentRevision;
-        const auto presentData = [&] {
-            hdr.bindRead();
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-            glDrawBuffer(GL_BACK);
-            glDisable(GL_SCISSOR_TEST);
-            glDisable(GL_FRAMEBUFFER_SRGB);
-            glBlitFramebuffer(0, 0, hdr.width(), hdr.height(), 0, 0, size.fbWidth, size.fbHeight,
-                              GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        };
         // The read index already names the last complete canonical image on a held UI frame.
         if (cached && frozen && !step && !invalidate && panel && !sampleThisFrame) {
             if (cachedData) presentData();
@@ -647,37 +699,6 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 shadowMap->begin(fitShadow(low, high, lights.directional.direction));
                 if (gallery) gallery->drawDepth(*shadowMap);
                 else asset->drawDepth(*shadowMap);
-            }
-            if (newTargets) {
-                const TargetRequest request{size.fbWidth, size.fbHeight, targetFormat, motion, resolve};
-                if (failedTarget != request) {
-                    try {
-                        hdr.resize(size.fbWidth, size.fbHeight, targetFormat, motion, resolve);
-                        failedTarget.reset();
-                    } catch (const std::runtime_error& e) {
-                        if (!panel || options.smoke || options.runFrames) throw;
-                        failedTarget = request;
-                        targetError = e.what();
-                        std::cerr << "Retaining previous framebuffer: " << targetError << std::endl;
-                    }
-                }
-                if (failedTarget) {
-                    beginSceneFrame(size);
-                    if (hdr.format() == GL_RGBA8) presentData();
-                    else if (hdr.color()) presenter->drawColor(hdr.hasHistory() ? hdr.historyColor() : hdr.color(),
-                                                         size.fbWidth, size.fbHeight, ev, clampMode);
-                    ImGui::Begin("Framebuffer allocation");
-                    ImGui::TextWrapped("%s. Resize the window or change AA mode.", targetError.c_str());
-                    ImGui::End();
-                    panel->render();
-                    glfwSwapBuffers(window);
-                    cached = false;
-                    glfwWaitEventsTimeout(.08);
-                    continue;
-                }
-                std::cout << "HDR " << hdr.width() << 'x' << hdr.height()
-                          << (hdr.format() == GL_RGBA8 ? " RGBA8" : hdr.format() == GL_RGBA16F ? " RGBA16F" : " RGBA32F")
-                          << " depthBits=" << hdr.depthBits() << std::endl;
             }
             hdr.begin();
             if (cachedData) {
