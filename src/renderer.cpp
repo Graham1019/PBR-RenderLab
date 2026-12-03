@@ -394,6 +394,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     std::optional<TemporalResolver> resolver;
     AaMode aa = options.aa;
     unsigned age = 0;
+    std::optional<unsigned> displayedPhase; // One-based, from the last completed jittered scene draw.
     const char* resetReason = "startup";
     float historyWeight = .88f;
     bool clipHistory = options.historyClip;
@@ -503,8 +504,6 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 if (aa == AaMode::Taa) {
                     ImGui::Checkbox("Clamp history to 3x3 RGB", &clipHistory);
                     ImGui::SliderFloat("History weight", &historyWeight, 0.f, .98f);
-                    ImGui::Text("History %u frames, phase %u/8", age, age % 8 + 1);
-                    ImGui::Text("Last reset: %s", resetReason);
                 }
                 int preview = static_cast<int>(temporalView);
                 if (ImGui::Combo("Preview", &preview, "Color\0Velocity (8 px)\0Validity\0History rejection\0")) {
@@ -537,6 +536,19 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             }
             ImGui::End();
         }
+        // Append status after drawing so the overlay and scene refer to the same sample.
+        const auto renderPanel = [&] {
+            if (asset || gallery) {
+                if (ImGui::Begin("Temporal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                    const unsigned historyAge = hdr.hasHistory() ? age : 0;
+                    if (displayedPhase) ImGui::Text("History %u frames, last rendered phase %u/8", historyAge, *displayedPhase);
+                    else ImGui::Text("History %u frames, last rendered phase: none", historyAge);
+                    ImGui::Text("Last reset: %s", resetReason);
+                }
+                ImGui::End();
+            }
+            panel->render();
+        };
         if (options.scene == Scene::Temporal) {
             if (rendered && !paused && (!frozen || step)) sceneTime += options.smoke || options.runFrames || benchmark || step
                 ? 1.0 / 60.0 : std::min(intervalMs.value_or(0.0) * .001, .1);
@@ -564,8 +576,13 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         const auto currentRevision = gallery ? gallery->revision() : asset ? asset->revision() : 0;
         const auto format = lighting && (ibl.environment || (gallery ? gallery->lights : asset->lights).needsFloat32())
             ? GL_RGBA32F : GL_RGBA16F;
-        const bool newTargets = lighting && (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight ||
-            hdr.format() != GLenum(format) || bool(hdr.motion()) != motion || hdr.hasHistory() != resolve);
+        // Data shaders already produce display RGB. Retain those exact normalized bytes
+        // for the temporal demo; other scenes keep their existing default-framebuffer path.
+        const bool cachedData = !lighting && options.scene == Scene::Temporal && panel && !sampleThisFrame;
+        const GLenum targetFormat = cachedData ? GL_RGBA8 : format;
+        const bool needsTarget = lighting || cachedData;
+        const bool newTargets = needsTarget && (hdr.width() != size.fbWidth || hdr.height() != size.fbHeight ||
+            hdr.format() != targetFormat || bool(hdr.motion()) != motion || hdr.hasHistory() != resolve);
         const char* invalidate = nullptr;
         if (restoring) invalidate = "drawable restored";
         else if (previousAa != aa || previousPreview != temporalView) invalidate = "AA / diagnostic view";
@@ -581,35 +598,49 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         }
         restoring = false;
         revision = currentRevision;
+        const auto presentData = [&] {
+            hdr.bindRead();
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glDrawBuffer(GL_BACK);
+            glDisable(GL_SCISSOR_TEST);
+            glDisable(GL_FRAMEBUFFER_SRGB);
+            glBlitFramebuffer(0, 0, hdr.width(), hdr.height(), 0, 0, size.fbWidth, size.fbHeight,
+                              GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        };
         // The read index already names the last complete canonical image on a held UI frame.
-        if (cached && frozen && !step && !invalidate && temporalLit && panel && !sampleThisFrame) {
-            if (resolve && temporalView == TemporalView::Rejection) resolver->drawReasons(hdr);
+        if (cached && frozen && !step && !invalidate && panel && !sampleThisFrame) {
+            if (cachedData) presentData();
+            else if (lighting && shadow.preview) shadowMap->preview(size.fbWidth, size.fbHeight);
+            else if (resolve && temporalView == TemporalView::Rejection) resolver->drawReasons(hdr);
             else if (motion && (temporalView == TemporalView::Velocity || temporalView == TemporalView::Validity))
                 presenter->drawMotion(hdr, temporalView == TemporalView::Validity);
             else presenter->drawColor(resolve ? hdr.historyColor() : hdr.color(), size.fbWidth, size.fbHeight, ev, clampMode);
-            panel->render();
+            renderPanel();
             checkGl("Frozen frame");
             glfwSwapBuffers(window);
             if (options.traceTemporal)
-                std::cout << "temporal event=hold age=" << age << " time=" << sceneTime << " phase=" << (age ? (age-1)%8 : 0) << '\n';
+                std::cout << "temporal event=hold age=" << age << " time=" << sceneTime << " phase=" << (static_cast<int>(displayedPhase.value_or(0)) - 1) << '\n';
             if (++rendered == options.runFrames) return;
             continue;
         }
         beginTiming("scene");
         glm::vec2 jitterUV(0);
+        std::optional<unsigned> drawPhase;
         if (motion) {
             if (aa != AaMode::Off) {
                 constexpr std::array<float,8> x{0,-.25f,.25f,-.375f,.125f,-.125f,.375f,-.4375f};
                 constexpr std::array<float,8> y{-1.f/6,1.f/6,-7.f/18,-1.f/18,5.f/18,-5.f/18,1.f/18,7.f/18};
                 const auto k = age % 8;
+                drawPhase = k + 1;
                 jitterUV = {x[k] / size.fbWidth, y[k] / size.fbHeight};
             }
             const auto& cam = gallery ? gallery->camera : asset->camera;
             frame.begin(cam.view(), cam.projection(size.fbWidth, size.fbHeight), jitterUV, age == 0);
         }
-        if (lighting) {
-            const auto& lights = gallery ? gallery->lights : asset->lights;
-            if (shadowMap && (shadow.enabled || shadow.preview)) {
+        if (needsTarget) {
+            if (lighting && shadowMap && (shadow.enabled || shadow.preview)) {
+                const auto& lights = gallery ? gallery->lights : asset->lights;
                 shadowMap->resize(shadow.resolution);
                 const auto low = gallery ? gallery->boundsLow() : asset->boundsLow();
                 const auto high = gallery ? gallery->boundsHigh() : asset->boundsHigh();
@@ -618,10 +649,10 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 else asset->drawDepth(*shadowMap);
             }
             if (newTargets) {
-                const TargetRequest request{size.fbWidth, size.fbHeight, format, motion, resolve};
+                const TargetRequest request{size.fbWidth, size.fbHeight, targetFormat, motion, resolve};
                 if (failedTarget != request) {
                     try {
-                        hdr.resize(size.fbWidth, size.fbHeight, format, motion, resolve);
+                        hdr.resize(size.fbWidth, size.fbHeight, targetFormat, motion, resolve);
                         failedTarget.reset();
                     } catch (const std::runtime_error& e) {
                         if (!panel || options.smoke || options.runFrames) throw;
@@ -632,7 +663,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 }
                 if (failedTarget) {
                     beginSceneFrame(size);
-                    if (hdr.color()) presenter->drawColor(hdr.hasHistory() ? hdr.historyColor() : hdr.color(),
+                    if (hdr.format() == GL_RGBA8) presentData();
+                    else if (hdr.color()) presenter->drawColor(hdr.hasHistory() ? hdr.historyColor() : hdr.color(),
                                                          size.fbWidth, size.fbHeight, ev, clampMode);
                     ImGui::Begin("Framebuffer allocation");
                     ImGui::TextWrapped("%s. Resize the window or change AA mode.", targetError.c_str());
@@ -644,10 +676,14 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                     continue;
                 }
                 std::cout << "HDR " << hdr.width() << 'x' << hdr.height()
-                          << (hdr.format() == GL_RGBA16F ? " RGBA16F" : " RGBA32F")
+                          << (hdr.format() == GL_RGBA8 ? " RGBA8" : hdr.format() == GL_RGBA16F ? " RGBA16F" : " RGBA32F")
                           << " depthBits=" << hdr.depthBits() << std::endl;
             }
             hdr.begin();
+            if (cachedData) {
+                const float backgroundColor[]{clearColor[0], clearColor[1], clearColor[2], 1.f};
+                glClearBufferfv(GL_COLOR, 0, backgroundColor);
+            }
             if (background && ibl.background && mode == MaterialView::Lit) {
                 const auto& camera = gallery ? gallery->camera : asset->camera;
                 glDrawBuffer(GL_COLOR_ATTACHMENT0);
@@ -678,6 +714,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
             presenter->drawMotion(hdr, temporalView == TemporalView::Validity);
         else if (resolve) presenter->drawColor(hdr.resolvedColor(), size.fbWidth, size.fbHeight, ev, clampMode);
         else if (lighting) presenter->draw(hdr, size.fbWidth, size.fbHeight, ev, clampMode);
+        else if (cachedData) presentData();
         if (lighting && shadow.preview) shadowMap->preview(size.fbWidth, size.fbHeight);
         endTiming("present");
         endTiming("total");
@@ -710,20 +747,20 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 verifyAssetPixels(assets, size.fbWidth, size.fbHeight, displayed);
             }
             else if (triangle) verifyPixels(size);
-        } else if (panel) {
-            panel->render();
         }
-        if (!benchmark) checkGl("Rendering frame");
-        glfwSwapBuffers(window);
         if (resolve) hdr.commitHistory();
         if (motion) {
             frame.commit();
             ++age;
         }
         motionValid = motion;
-        cached = lighting;
+        cached = needsTarget;
+        displayedPhase = drawPhase;
+        if (panel && !sampleThisFrame) renderPanel();
+        if (!benchmark) checkGl("Rendering frame");
+        glfwSwapBuffers(window);
         if (options.traceTemporal)
-            std::cout << "temporal event=draw age=" << age << " time=" << sceneTime << " phase=" << (age ? (age-1)%8 : 0)
+            std::cout << "temporal event=draw age=" << age << " time=" << sceneTime << " phase=" << (static_cast<int>(displayedPhase.value_or(0)) - 1)
                       << " ev=" << ev << " clamp=" << clampMode << " revision=" << currentRevision
                       << " iblYaw=" << ibl.rotationDegrees << " iblIntensity=" << ibl.intensity << " iblDiffuse=" << ibl.diffuse
                       << " normalMap=" << (asset && asset->normalMapEnabled()) << " vertices=" << (asset ? asset->metadata().vertices : 0)

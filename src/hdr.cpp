@@ -49,7 +49,8 @@ void attachTexture(GLuint& name, GLenum slot, GLenum format, int w, int h, GLint
     if (!name) throw std::runtime_error("HDR texture allocation failed");
     glBindTexture(GL_TEXTURE_2D, name);
     const GLenum channels = format == GL_R32F || format == GL_R8 ? GL_RED : GL_RGBA;
-    const GLenum dataType = format == GL_R8 ? GL_UNSIGNED_BYTE : GL_FLOAT;
+    const bool normalized = format == GL_R8 || format == GL_RGBA8;
+    const GLenum dataType = normalized ? GL_UNSIGNED_BYTE : GL_FLOAT;
     glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, channels, dataType, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
@@ -58,7 +59,7 @@ void attachTexture(GLuint& name, GLenum slot, GLenum format, int w, int h, GLint
     glFramebufferTexture2D(GL_FRAMEBUFFER, slot, GL_TEXTURE_2D, name, 0);
     if (level(GL_TEXTURE_WIDTH) != w || level(GL_TEXTURE_HEIGHT) != h ||
         static_cast<GLenum>(level(GL_TEXTURE_INTERNAL_FORMAT)) != format ||
-        attachment(slot, GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE) != (format == GL_R8 ? GL_UNSIGNED_NORMALIZED : GL_FLOAT) ||
+        attachment(slot, GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE) != (normalized ? GL_UNSIGNED_NORMALIZED : GL_FLOAT) ||
         attachment(slot, GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING) != GL_LINEAR)
         throw std::runtime_error("Driver did not allocate the requested linear attachment format");
 }
@@ -133,17 +134,18 @@ GLuint HdrTarget::reasonTexture() const { return storage_ ? storage_->reason : 0
 std::uint64_t HdrTarget::attachmentBytes() const { return storage_ ? storage_->bytes : 0; }
 
 void HdrTarget::resize(int w, int h, GLenum fmt, bool temporal, bool history) {
-    if (w < 0 || h < 0 || (fmt != GL_RGBA16F && fmt != GL_RGBA32F))
+    if (w < 0 || h < 0 || (fmt != GL_RGBA8 && fmt != GL_RGBA16F && fmt != GL_RGBA32F))
         throw std::invalid_argument("Invalid HDR target dimensions or format");
     if (!w || !h) {
         storage_.reset();
         return;
     }
+    if (fmt == GL_RGBA8 && temporal) throw std::invalid_argument("Display data target does not carry temporal history");
     if (history && !temporal) throw std::invalid_argument("Temporal history requires motion attachments");
     if (w == width() && h == height() && fmt == format() && temporal == (motion() != 0) && history == hasHistory()) return;
     const int limit = std::min(integer(GL_MAX_TEXTURE_SIZE), integer(GL_MAX_RENDERBUFFER_SIZE));
     constexpr std::uint64_t budget = 256ull * 1024 * 1024;
-    const auto hdrBytes = fmt == GL_RGBA16F ? 8u : 16u;
+    const auto hdrBytes = fmt == GL_RGBA8 ? 4u : fmt == GL_RGBA16F ? 8u : 16u;
     const auto bytesPerPixel = hdrBytes + 4u + (temporal ? 20u : 0u) + (history ? 2u * hdrBytes + 5u : 0u);
     const auto pixels = std::uint64_t(w) * h;
     if (w > limit || h > limit || pixels > budget / bytesPerPixel)
@@ -186,7 +188,7 @@ void HdrTarget::resize(int w, int h, GLenum fmt, bool temporal, bool history) {
         const GLenum error = glGetError();
         if (depthWidth != w || depthHeight != h || (depthFormat != GL_DEPTH_COMPONENT24 && depthFormat != GL_DEPTH_COMPONENT32 &&
              depthFormat != GL_DEPTH_COMPONENT32F) || samples != 0 ||
-            type != GL_FLOAT || encoding != GL_LINEAR || depthBits < 24 ||
+            type != (fmt == GL_RGBA8 ? GL_UNSIGNED_NORMALIZED : GL_FLOAT) || encoding != GL_LINEAR || depthBits < 24 ||
             read != GL_COLOR_ATTACHMENT0 || draw != GL_COLOR_ATTACHMENT0 || error != GL_NO_ERROR) {
             std::ostringstream message;
             message << "HDR attachment mismatch: color=" << next->width << 'x' << next->height
