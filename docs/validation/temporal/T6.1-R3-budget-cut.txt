@@ -1,0 +1,66 @@
+Acquired gpu locks in /Users/grahm/Library/Caches/GrahamGraphicsLab
+Running /private/tmp/pbr-r3-cpu.QSdXOhLZ/probe (pid/pgid 38075)
+GL diagnostics=glGetError
+OS=macOS build=Release
+GL_VENDOR=Apple
+GL_RENDERER=Apple M5 Pro
+GL_VERSION=4.1 Metal - 90.5 (queried 4.1 Core)
+GLSL=4.10
+VSync=interval 1 requested
+window=1200x700 framebuffer=2400x1400
+depthBits=32 framebufferSRGB=disabled
+scene=temporal
+assets=build/t61/8fa0b2812383/mac-release/bin/Release/assets
+focus=gained
+HDR 2400x1400 RGBA32F depthBits=32
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 0 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+Program linker build/t61/8fa0b2812383/mac-release/bin/Release/assets/shaders/present.vert + build/t61/8fa0b2812383/mac-release/bin/Release/assets/shaders/temporal_resolve.frag:
+WARNING: Output of vertex shader 'uv' not read by fragment shader
+
+Program linker build/t61/8fa0b2812383/mac-release/bin/Release/assets/shaders/present.vert + build/t61/8fa0b2812383/mac-release/bin/Release/assets/shaders/temporal_reasons.frag:
+WARNING: Output of vertex shader 'uv' not read by fragment shader
+
+probe sample=0 framebuffer=2400x1400 failure-panel=0 scene-fbo=1 history-valid=0 reason-first=3360000 reason-accepted=0 total=3360000 vp00=1.31019 vp02=0
+temporal event=draw age=1 time=0 phase=0 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+window=640x400 framebuffer=1280x800
+HDR 1280x800 RGBA32F depthBits=32
+probe sample=1 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=0 reason-first=1024000 reason-accepted=0 total=1024000 vp00=1.40377 vp02=0
+temporal event=draw age=1 time=0 phase=0 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=2 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=140498 total=1024000 vp00=1.40377 vp02=0
+temporal event=draw age=2 time=0 phase=1 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=3 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=139597 total=1024000 vp00=1.40377 vp02=0
+temporal event=draw age=3 time=0 phase=2 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=4 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=139753 total=1024000 vp00=1.40377 vp02=0
+temporal event=draw age=4 time=0 phase=3 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=5 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=138955 total=1024000 vp00=1.40377 vp02=0
+temporal event=draw age=5 time=0 phase=4 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+window=1280x800 framebuffer=2560x1600
+Retaining previous framebuffer: HDR dimensions exceed device limits or 256 MiB attachment budget
+probe sample=6 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=7 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=8 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=9 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe input Camera cut during failed allocation
+probe sample=10 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=11 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=12 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=13 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+probe sample=14 framebuffer=2560x1600 failure-panel=1 scene-fbo=0 history-valid=-1 reason-first=0 reason-accepted=0 total=0 vp00=0 vp02=0
+window=640x400 framebuffer=1280x800
+probe sample=15 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=87753 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=6 time=0 phase=5 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=16 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=114365 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=7 time=0 phase=6 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=17 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=116921 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=8 time=0 phase=7 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=18 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=114819 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=9 time=0 phase=0 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=19 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=115545 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=10 time=0 phase=1 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=20 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=114561 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=11 time=0 phase=2 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+probe sample=21 framebuffer=1280x800 failure-panel=0 scene-fbo=4 history-valid=1 reason-first=0 reason-accepted=114929 total=1024000 vp00=0.957371 vp02=-1.5277
+temporal event=draw age=12 time=0 phase=3 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+temporal event=draw age=13 time=0 phase=4 ev=0 clamp=0 revision=0 iblYaw=0 iblIntensity=1 iblDiffuse=1 normalMap=0 vertices=0 reason=drawable / attachment layout
+exit=window-close
+FAIL: first successful frame after camera cut reused pre-cut history

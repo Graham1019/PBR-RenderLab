@@ -17,7 +17,7 @@
 | 9. 窗口与输入 | PASS |
 | 10. 迁移与旧入口 | PASS |
 
-## T6.1 新候选（等待用户操作）
+## T6.1 新候选（2026-12-03 冻结时的操作清单）
 
 将新 Mac ZIP 解压到仓库外含中文和空格的目录，用包内程序运行 `--version`，核对报告 F 节的冻结 SHA 和 Release 配置。记录系统、窗口尺寸和异常出现时的视图与相位。Windows 真机 GPU 单列待验。M3–M7 的 22 项历史验收沿用原表。[T6.1 报告](validation/temporal/T6.1.md) · [历史验收](USER_REGRESSION.md)
 
@@ -42,3 +42,8 @@ viewer --scene temporal
 | 8. 暂停、冻结和单步 | Pending | 在 temporal 勾选 Pause simulation，观察时刻固定、Lit + TAA 相位继续推进。取消暂停，依次选 Lit、Base Color、Direct Diffuse，每次按空格冻结后在视口右拖。UI 应响应，场景画面保持。按一次 N 仅绘制一帧，时刻前进 1/60 秒，等候时画面再次保持。按空格恢复连续绘制。 |
 | 9. 窗口与输入 | Pending | 改成窄窗及宽窗，最小化再恢复。观察历史恢复和画面比例。操作 ImGui 滑块时相机保持当前位置，移出面板后右拖正常；切换窗口再返回时不会延续旧拖动。记录系统实际报告的 framebuffer 尺寸。 |
 | 10. 迁移与旧入口 | Pending | 从其他工作目录依次启动新包的 temporal、pbr、assets（WaterBottle）、triangle，检查场景和资源已显示。分别用 Escape 和系统关闭按钮退出，记录四个入口与两种退出结果。 |
+
+
+## T6.1 R3 人工结果与候选身份（2026-12-07）
+
+Graham 在 Apple M5 Pro 上报告 P01–P12 全部通过，无额外异常。R3 已将这 12 项结果关联到源码 `8fa0b28123833f0422962b79aad490cd081a81d8` 的 macOS arm64 Release ZIP。上方十组 Pending 保留冻结日的历史快照；本次逐项结果及身份依据见 R3 报告。独立机器复审另发现 R2 的预算失败期间切镜恢复缺陷，合并与发布 HOLD。[12 项结果、身份和独立复审](validation/temporal/T6.1-R3.md)

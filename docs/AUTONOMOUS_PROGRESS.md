@@ -69,3 +69,8 @@ T5 分配失败复核将 R8 候选的最后一次 glTexImage2D 定向转发为�
 本轮 fetch 后确认 main 为 `e2bcbaa`，原 Draft PR #6 head 为 `89d1f40`。在原功能分支修复 4 项 P2 和 2 项 P3，最终运行源码冻结于 `8fa0b28123833f0422962b79aad490cd081a81d8`。Mac Debug、Release 各通过 17 项 CTest、61 个图形／窗口／内存进程；640 个质量图像与原候选逐字节相同。冻结 PR CI 的 macOS Debug 和 Windows MSVC Release 均通过，两个新 Release ZIP 已核对来源、逐文件清单、整包 SHA-256 和迁移运行。Windows 四场景使用 llvmpipe，真机 GPU 待验。[六项修复、提交与制品](validation/temporal/T6.1.md)
 
 原 `b2cd508` Mac 候选十项人工验收和独立包六个子项均由用户确认 PASS。新候选十项均 Pending。合并状态 HOLD，等待独立复审与新候选验收。[人工记录](TEMPORAL_ACCEPTANCE.md) · [Draft PR #6](https://github.com/Graham1019/PBR-RenderLab/pull/6)
+
+
+## T6.1 R3 独立复审（2026-12-07）
+
+远端 main `e2bcbaa`、PR #6 head `ddd9483`，冻结源码 `8fa0b28` 到 head 仅有六个文档或验证数据文件变化。两份冻结 ZIP 的 SHA-256 和清单复核通过，Mac 验收进程的历史映像与解压包相符，Graham 的 12/12 PASS 已归属该候选。head 的 PR 与 push 共四个 CI 作业通过。另在 Apple M5 Pro 的真实预算失败路径发现未关闭的 R2 / P2，切镜后恢复首帧接受 87,753 个旧历史像素。源码复审五项通过、一项失败，合并与发布 HOLD；Windows 真机 GPU 待验。封版方案、最小修复及重新冻结条件见报告。[R3 完整复审](validation/temporal/T6.1-R3.md)
