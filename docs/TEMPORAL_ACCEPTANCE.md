@@ -47,3 +47,55 @@ viewer --scene temporal
 ## T6.1 R3 人工结果与候选身份（2026-12-07）
 
 Graham 在 Apple M5 Pro 上报告 P01–P12 全部通过，无额外异常。R3 已将这 12 项结果关联到源码 `8fa0b28123833f0422962b79aad490cd081a81d8` 的 macOS arm64 Release ZIP。上方十组 Pending 保留冻结日的历史快照；本次逐项结果及身份依据见 R3 报告。独立机器复审另发现 R2 的预算失败期间切镜恢复缺陷，合并与发布 HOLD。[12 项结果、身份和独立复审](validation/temporal/T6.1-R3.md)
+
+## T6.2 · Graham 的 Mac 补验
+
+T6.1 的 P01–P12 已由 Graham 在旧 Mac 包上完成，12/12 PASS。T6.2 的生产改动仅涉及分配失败时的切镜重置。下列四组针对本次冻结的 macOS arm64 Release 包，当前 0/4，全部 **Pending**。
+
+从本机终端执行下列命令。解压目录由系统新建，后续各项使用同一份程序。保留该终端以便复用变量。
+
+```sh
+dir='/Users/grahm/Documents/ChatGPT/PBR_renderlab/out/temporal-worktree/build/t62/dee0c19aa247'
+archive="$dir/PBR-RenderLab-T6.2-macos-arm64.zip"
+shasum -a 256 "$archive"
+dest=$(mktemp -d '/private/tmp/PBR T6.2 人工验收.XXXXXX')
+(cd "$dest" && /usr/bin/unzip -q "$archive")
+viewer="$dest/pbr_renderlab"
+"$viewer" --version
+```
+
+| 项目 | 操作与 PASS 判据 |
+| --- | --- |
+| T01　身份 | 整包 SHA-256 应为 `e2198aed6af4362e1e3efd3aa46a63b404184d5e41e801338b84f11533fbdeac`。版本应逐行显示 `source_sha=dee0c19aa24711b148c4c58e1834b6c3b35d77cb`、`build_config=Release`。 |
+| T02　超预算期间切镜 | 执行下方时域命令。在 2× Retina 将内容区调到 640×400（framebuffer 1280×800），待历史累积后用空格冻结。在 **History rejection** 预览中，放大至内容区 1280×800（framebuffer 2560×1600），确认错误面板列出预算和保留的 1280×800 目标。此时点一次 **Camera cut**，直接还原至原尺寸。错误面板消失，首帧场景区域全蓝，面板显示 **camera cut、1/8**，等候时持续持帧。按 N 一次，相位变为 **2/8**，可见绿色接受区域。 |
+| T03　正常切镜、切换与累积 | 恢复正常尺寸，在冻结状态再点一次 **Camera cut**。应看到全蓝及 1/8，N 单步后为 2/8。切至 Color，依次选 Off、Jitter only、TAA。Off 显示无采样相位，Jitter only 有抖动相位，回到 TAA 后解除冻结，历史帧数继续增加，采样按八相循环。 |
+| T04　基础场景与退出 | 关闭 Temporal 后，依次执行下方三个启动命令。PBR 展厅显示材质、环境与阴影；Assets 的 Lit 视图显示 WaterBottle；Triangle 显示基础三角形。用 Escape 及系统关闭按钮各至少退出一次，确认回到终端且退出码为 0。 |
+
+```sh
+"$viewer" --scene temporal --taa --still --motion-view rejection
+"$viewer" --scene pbr --ibl --shadow --taa
+"$viewer" --scene assets --view lit --taa
+"$viewer" --scene triangle
+```
+
+T02 检查的是**沿用原附件**的恢复路径。直接还原窗口大小；若逐步拖动产生了中间可分配尺寸、终端再次打印 `HDR …` 或面板显示 `drawable / attachment layout`，请重做该项。可用系统窗口的缩放／还原，或使用下方终端辅助一次设定尺寸。两个角度相差 47°，真实读回数值见 [T6.2 验证报告](validation/temporal/T6.2.md)。
+
+对需要精确设定尺寸的 Retina 窗口，可从同一终端重新启动。辅助命令只改窗口外框；在程序刚启动、默认内容区高度为 700 pt 时记录标题栏高度。macOS 若提示辅助功能权限，按本机设置选择是否使用此方法。切镜、冻结、单步和画面判断仍由 Graham 完成。
+
+```sh
+"$viewer" --scene temporal --taa --still --motion-view rejection &
+pbr_pid=$!
+# 待 Temporal 窗口完整出现后执行
+frame_h=$(osascript -e "tell application \"System Events\" to get item 2 of (size of window 1 of (first application process whose unix id is $pbr_pid))")
+pbr_chrome=$((frame_h - 700))
+pbr_size() {
+  osascript -e "tell application \"System Events\" to set size of window 1 of (first application process whose unix id is $pbr_pid) to {$1, $(($2 + pbr_chrome))}"
+}
+pbr_size 640 400
+# 累积、冻结后执行
+pbr_size 1280 800
+# 观察错误面板，在应用中点击 Camera cut 后执行
+pbr_size 640 400
+```
+
+反馈时记录 T01–T04 各自的 PASS / FAIL、设备及异常时的 framebuffer、Last reset 和相位。Windows 物理 GPU 验收或对该包的 Owner Waiver 单列于发布条件。

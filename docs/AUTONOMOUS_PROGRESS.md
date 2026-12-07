@@ -74,3 +74,7 @@ T5 分配失败复核将 R8 候选的最后一次 glTexImage2D 定向转发为�
 ## T6.1 R3 独立复审（2026-12-07）
 
 远端 main `e2bcbaa`、PR #6 head `ddd9483`，冻结源码 `8fa0b28` 到 head 仅有六个文档或验证数据文件变化。两份冻结 ZIP 的 SHA-256 和清单复核通过，Mac 验收进程的历史映像与解压包相符，Graham 的 12/12 PASS 已归属该候选。head 的 PR 与 push 共四个 CI 作业通过。另在 Apple M5 Pro 的真实预算失败路径发现未关闭的 R2 / P2，切镜后恢复首帧接受 87,753 个旧历史像素。源码复审五项通过、一项失败，合并与发布 HOLD；Windows 真机 GPU 待验。封版方案、最小修复及重新冻结条件见报告。[R3 完整复审](validation/temporal/T6.1-R3.md)
+
+## T6.2 R2 修复与候选冻结（2026-12-07）
+
+PR #6 的起始 head 为 `ddd9483`，base 为 `main`（`e2bcbaa`）。R3 留存文件已原样归档。冻结源码 `dee0c19aa24711b148c4c58e1834b6c3b35d77cb` 在 M5 Pro 上将预算失败中切镜的恢复首帧从接受 87,753 像素、6/8 改为接受 0 像素、1/8；后一帧恢复累积。B01–B08、定向独立 R4、两平台 Release 包身份及冻结源码 PR CI 均通过。T6.1 的人工 12/12 保留为旧包结果。Graham 的 T6.2 补验 T01–T04 和 Windows 真机 GPU／Owner Waiver 待完成，合并及发布保持 HOLD。[T6.2 交付报告](validation/temporal/T6.2.md) · [人工补验](TEMPORAL_ACCEPTANCE.md#t62--graham-的-mac-补验)
