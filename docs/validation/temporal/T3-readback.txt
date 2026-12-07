@@ -1,0 +1,29 @@
+T3 dolly expected old depth measured=5 expected=5 abs=3e-05
+T3 dolly actual current depth measured=4 expected=4 abs=3e-05
+T3 dolly accepted measured=0 expected=0 abs=3e-05
+T3 dolly mixes prior radiance measured=6.5 expected=6.5 abs=3e-05
+T3 previous occluder raw depth measured=2 expected=2 abs=3e-05
+T3 newly exposed far depth measured=4 expected=4 abs=3e-05
+T3 newly exposed depth rejection measured=4 expected=4 abs=3e-05
+T3 newly exposed current radiance measured=2 expected=2 abs=3e-05
+T3 uncovered stationary region accepted measured=0 expected=0 abs=3e-05
+T3 moving foreground accepted measured=0 expected=0 abs=3e-05
+T3 background rejects measured=2 expected=2 abs=3e-05
+T3 prior depth at canonical texel measured=2 expected=2 abs=3e-05
+T3 prior depth at phased texel measured=4 expected=4 abs=3e-05
+T3 prior canonical ramp center measured=24 expected=24 abs=3e-05
+T3 phased raw depth accepted measured=0 expected=0 abs=3e-05
+T3 history reads canonical ramp measured=20 expected=20 abs=0.0003
+T3 camera cut resets measured=1 expected=1 abs=3e-05
+T3 camera cut current radiance measured=2 expected=2 abs=3e-05
+T3 numerical reprojection assertions=18
+T3 newly exposed far depth measured=4 expected=4 abs=3e-05
+T3 newly exposed depth rejection measured=0 expected=4 abs=3e-05
+Error: T3 motion assertion: newly exposed depth rejection
+
+exit=1
+T3 prior canonical ramp center measured=24 expected=24 abs=3e-05
+T3 phased raw depth accepted measured=4 expected=0 abs=3e-05
+Error: T3 motion assertion: phased raw depth accepted
+
+exit=1

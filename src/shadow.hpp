@@ -8,6 +8,7 @@ namespace renderlab {
 class ShadowMap;
 
 struct ShadowSettings {
+    bool operator==(const ShadowSettings&) const = default;
     const ShadowMap* map{}; // Non-owning, valid for the submitted frame.
     bool enabled = false, pcf = true, preview = false;
     float bias = .001f;

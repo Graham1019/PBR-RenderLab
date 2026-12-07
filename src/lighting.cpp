@@ -28,8 +28,8 @@ float peakChannel(glm::vec3 color) {
 
 constexpr auto sliders = ImGuiSliderFlags_AlwaysClamp;
 
-void colorControls(glm::vec3& color) {
-    ImGui::SliderFloat3("Linear RGB", &color.x, 0, 1, "%.2f", sliders);
+bool colorControls(glm::vec3& color) {
+    return ImGui::SliderFloat3("Linear RGB", &color.x, 0, 1, "%.2f", sliders);
 }
 
 } // namespace
@@ -77,45 +77,55 @@ Lighting defaultLighting(glm::vec3 center, float radius) {
     return result;
 }
 
-void lightingControls(Lighting& lights, glm::vec3 center, float radius) {
+bool lightingControls(Lighting& lights, glm::vec3 center, float radius) {
     int active = lights.directional.enabled ? 1 : 0;
     for (const auto& p : lights.points) active += p.enabled ? 1 : 0;
     ImGui::Text("Direct lights: %d / 5", active);
-    if (!ImGui::CollapsingHeader("Direct lights")) return;
+    if (!ImGui::CollapsingHeader("Direct lights")) return false;
+    bool changed = false;
     if (ImGui::Button("All lights off")) {
+        changed = true;
         lights.directional.enabled = false;
         for (auto& p : lights.points) p.enabled = false;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Restore default lights")) lights = defaultLighting(center, radius);
+    if (ImGui::Button("Restore default lights")) {
+        lights = defaultLighting(center, radius);
+        changed = true;
+    }
     auto& sun = lights.directional;
     if (ImGui::TreeNode("Directional light")) {
-        ImGui::Checkbox("Enabled", &sun.enabled);
-        ImGui::SliderFloat3("Ray direction", &sun.direction.x, -1, 1, "%.2f", sliders);
-        colorControls(sun.color);
-        ImGui::SliderFloat("Intensity", &sun.intensity, 0, maxIncident, "%.2f", sliders);
+        changed |= ImGui::Checkbox("Enabled", &sun.enabled);
+        changed |= ImGui::SliderFloat3("Ray direction", &sun.direction.x, -1, 1, "%.2f", sliders);
+        changed |= colorControls(sun.color);
+        changed |= ImGui::SliderFloat("Intensity", &sun.intensity, 0, maxIncident, "%.2f", sliders);
         ImGui::TreePop();
     }
     for (std::size_t i = 0; i < lights.points.size(); ++i) {
         ImGui::PushID(static_cast<int>(i));
         if (ImGui::TreeNode("Point", "Point light %d", static_cast<int>(i + 1))) {
             auto& p = lights.points[i];
-            ImGui::Checkbox("Enabled", &p.enabled);
+            changed |= ImGui::Checkbox("Enabled", &p.enabled);
             auto offset = p.position - center;
-            if (ImGui::SliderFloat3("Offset from center (m)", &offset.x, -3 * radius, 3 * radius, "%.6g", sliders))
+            if (ImGui::SliderFloat3("Offset from center (m)", &offset.x, -3 * radius, 3 * radius, "%.6g", sliders)) {
                 p.position = center + offset;
+                changed = true;
+            }
             ImGui::Text("World position (m): %.5g  %.5g  %.5g", p.position.x, p.position.y, p.position.z);
-            colorControls(p.color);
+            changed |= colorControls(p.color);
             // Relative slider keeps small models editable. Show the exact units used by the shader.
             const float limit = maxIntensity(p.minDistance);
             float fraction = p.intensity / limit;
-            if (ImGui::SliderFloat("Intensity / limit", &fraction, 0, 1, "%.4f", sliders))
+            if (ImGui::SliderFloat("Intensity / limit", &fraction, 0, 1, "%.4f", sliders)) {
                 p.intensity = limit * fraction;
+                changed = true;
+            }
             ImGui::Text("Intensity %.5g / %.5g, near guard %.5g m", p.intensity, limit, p.minDistance);
             ImGui::TreePop();
         }
         ImGui::PopID();
     }
+    return changed;
 }
 
 } // namespace renderlab

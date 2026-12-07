@@ -42,7 +42,7 @@ target_link_libraries(renderlab_import PUBLIC renderlab_geometry PRIVATE renderl
 renderlab_target_defaults(renderlab_import)
 
 add_library(renderlab_renderer STATIC src/renderer.cpp src/triangle.cpp
-    src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
+    src/temporal_capture.cpp src/temporal_resolver.cpp src/temporal_smoke.cpp src/demo_scene.cpp src/gpu.cpp src/geometry_smoke.cpp
     src/asset_gpu.cpp src/asset_scene.cpp src/asset_smoke.cpp src/ownership_smoke.cpp
     src/pbr_scene.cpp src/lighting.cpp src/hdr.cpp src/hdr_smoke.cpp src/pbr_smoke.cpp
     src/environment.cpp src/ibl_lighting.cpp src/ibl_smoke.cpp src/shadow.cpp src/shadow_fit.cpp src/shadow_smoke.cpp src/benchmark.cpp src/memory_smoke.cpp)
@@ -90,7 +90,8 @@ include(cmake/Install.cmake)
 
 if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-        foreach(probe IN ITEMS window_close window_resize)
+        foreach(probe IN ITEMS window_close window_resize window_temporal_edits window_temporal_freeze window_temporal_retry
+                               window_temporal_budget_cut)
             add_executable(renderlab_${probe} tests/${probe}_macos.mm)
             set_target_properties(renderlab_${probe} PROPERTIES OBJCXX_STANDARD 20
                 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}")
@@ -98,8 +99,16 @@ if(BUILD_TESTING)
             target_link_libraries(renderlab_${probe} PRIVATE renderlab_renderer "-framework Cocoa")
             add_dependencies(renderlab_${probe} renderlab_assets)
         endforeach()
+        target_link_libraries(renderlab_window_temporal_edits PRIVATE renderlab_imgui)
+        target_link_libraries(renderlab_window_temporal_freeze PRIVATE renderlab_imgui renderlab_glad)
+        target_link_libraries(renderlab_window_temporal_retry PRIVATE renderlab_imgui renderlab_glad)
+        target_link_libraries(renderlab_window_temporal_budget_cut PRIVATE renderlab_imgui renderlab_glad)
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_test(NAME temporal.contract COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/temporal_contract.py")
+    if(UNIX)
+        add_test(NAME temporal.host_lock COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/host_lock_tests.py")
+    endif()
     add_executable(renderlab_benchmark_tests tests/benchmark_tests.cpp src/benchmark.cpp)
     renderlab_target_defaults(renderlab_benchmark_tests)
     target_include_directories(renderlab_benchmark_tests PRIVATE src)

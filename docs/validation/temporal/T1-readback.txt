@@ -1,0 +1,29 @@
+T1 static validity measured=1 expected=1 abs=3e-05
+T1 static x measured=0 expected=0 abs=3e-05
+T1 static y measured=0 expected=0 abs=3e-05
+T1 current raw depth measured=4 expected=4 abs=3e-05
+T1 expected previous depth measured=4 expected=4 abs=3e-05
+T1 unmodified HDR radiance measured=4 expected=4 abs=3e-05
+T1 rigid x UV measured=0.0624999925 expected=0.0625 abs=3e-05
+T1 rigid y UV measured=-0.03125 expected=-0.03125 abs=3e-05
+T1 rigid validity measured=1 expected=1 abs=3e-05
+T1 rotation x UV measured=0.200000003 expected=0.2 abs=3e-05
+T1 rotation y UV measured=-0.200000018 expected=-0.2 abs=3e-05
+T1 camera strafe x measured=-0.0625 expected=-0.0625 abs=3e-05
+T1 camera strafe y measured=0.0312499963 expected=0.03125 abs=3e-05
+T1 perspective x measured=0.049999997 expected=0.05 abs=3e-05
+T1 dolly current depth measured=4.00000048 expected=4 abs=3e-05
+T1 dolly expected old depth measured=5.00000048 expected=5 abs=3e-05
+T1 changing near far validity measured=1 expected=1 abs=3e-05
+T1 continuous FOV zoom measured=0.0585207343 expected=0.058520732 abs=3e-05
+T1 continuous FOV validity measured=1 expected=1 abs=3e-05
+T1 behind camera current coverage measured=4 expected=4 abs=3e-05
+T1 previous w negative measured=0 expected=0 abs=3e-05
+T1 previous x outside measured=0 expected=0 abs=3e-05
+T1 previous far outside measured=0 expected=0 abs=3e-05
+T1 new identity measured=0 expected=0 abs=3e-05
+T1 background validity measured=0 expected=0 abs=3e-05
+T1 background raw depth measured=0 expected=0 abs=3e-05
+T1 numerical motion assertions=26
+T1 rigid x UV measured=-0.0624999925 expected=0.0625 abs=3e-05
+Error: T1 motion assertion: rigid x UV

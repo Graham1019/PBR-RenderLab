@@ -1,0 +1,2 @@
+T5 rejected real invalid-enum allocation: Driver did not allocate the requested linear attachment format; allocation GL errors: 0x500
+T5 temporal target assertions=15

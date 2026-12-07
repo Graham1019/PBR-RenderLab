@@ -1,0 +1,23 @@
+T2 raster jitter X pixels measured=0.374997845 expected=0.375 abs=0.009
+T2 jitter static x UV measured=-9.94859195e-11 expected=0 abs=3e-05
+T2 jitter static y UV measured=-4.08418773e-18 expected=0 abs=3e-05
+T2 jittered geometry valid measured=1 expected=1 abs=3e-05
+T2 raster jitter Y pixels measured=-0.250003933 expected=-0.25 abs=0.009
+T2 jitter static x UV measured=1.50512295e-17 expected=0 abs=3e-05
+T2 jitter static y UV measured=8.32884456e-11 expected=0 abs=3e-05
+T2 jittered geometry valid measured=1 expected=1 abs=3e-05
+T2 canonical center on phase-shifted radiance ramp measured=24 expected=24 abs=0.0002
+T2 ramp reset reason measured=1 expected=1 abs=3e-05
+T2 canonical center on phase-shifted radiance ramp measured=24 expected=24 abs=0.0002
+T2 ramp reset reason measured=1 expected=1 abs=3e-05
+T2 first RGBA32F peak measured=100000 expected=100000 abs=0.02
+T2 first current measured=5 expected=5 abs=3e-05
+T2 first reason measured=1 expected=1 abs=3e-05
+T2 history linear HDR peak measured=100000 expected=100000 abs=0.02
+T2 color impulse with 75 percent history measured=6 expected=6 abs=3e-05
+T2 constant range measured=4 expected=4 abs=3e-05
+T2 accepted reason measured=0 expected=0 abs=3e-05
+T2 reset removes old high HDR measured=7 expected=7 abs=3e-05
+T2 reset current only measured=2 expected=2 abs=3e-05
+T2 reset reason measured=1 expected=1 abs=3e-05
+T2 numerical resolve assertions=22

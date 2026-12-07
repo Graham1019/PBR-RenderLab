@@ -3,9 +3,11 @@
 
 #include <glm/geometric.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 
 namespace {
@@ -34,6 +36,40 @@ void checkReceiverPoint(OrbitCamera& camera, glm::vec3 point, int width, int hei
             "Projection needs ordered, positive clipping planes");
     require(-eyePoint.z > camera.nearPlane() && -eyePoint.z < camera.farPlane() && std::abs(ndc.z) < 1,
             "Unoccluded receiver point lies outside the camera depth range");
+}
+
+void checkSingleSphereSwitch(int width, int height) {
+    const float aspect = static_cast<float>(width) / height;
+    // Fit the bounding sphere of the unit cube using the narrower image angle.
+    const double halfFov = 24.0 * std::numbers::pi / 180.0;
+    const double fitAngle = std::atan(std::tan(halfFov) * std::min(1.0, double(width) / height));
+    const double expectedDistance = 1.07 * std::sqrt(3.0) / std::sin(fitAngle);
+    for (bool receiver : {false, true}) {
+        OrbitCamera home;
+        PbrLayout{true, receiver}.frameCamera(home, aspect);
+        const auto checkHome = [&](const OrbitCamera& camera) {
+            require(camera.fovDegrees() == 48 && std::abs(camera.distance() - expectedDistance) < 1.e-5,
+                    "Single sphere must fit at the reset FOV");
+            require(camera.target() == home.target() && camera.view() == home.view() &&
+                    camera.projection(width, height) == home.projection(width, height),
+                    "Layout switch and R must restore the same pose and clipping planes");
+        };
+        for (float entryFov : {48.f, 75.f}) {
+            OrbitCamera camera;
+            PbrLayout{false, receiver}.frameCamera(camera, aspect);
+            camera.setFov(entryFov);
+            PbrLayout{true, receiver}.frameCamera(camera, aspect);
+            std::cout << width << 'x' << height << " receiver=" << receiver << " entryFov=" << entryFov
+                      << " homeFov=" << camera.fovDegrees() << " distance=" << camera.distance()
+                      << " expected=" << expectedDistance << '\n';
+            checkHome(camera);
+            camera.setFov(32);
+            camera.orbit(23, -8);
+            camera.zoom(2);
+            camera.reset();
+            checkHome(camera);
+        }
+    }
 }
 
 void checkLayout(bool single, bool receiver, int width, int height) {
@@ -97,6 +133,8 @@ int main() {
             checkLayout(single, receiver, 800, 600);
             checkLayout(single, receiver, 600, 900);
         }
+        checkSingleSphereSwitch(800, 600);
+        checkSingleSphereSwitch(600, 900);
         std::cout << "PBR layout, receiver projection, orbit, zoom, reset and resize PASS\n";
     } catch (const std::exception& e) {
         std::cerr << "PBR camera test failure: " << e.what() << '\n';

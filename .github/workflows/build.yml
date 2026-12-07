@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, feat/t0-t6-temporal-aa]
 
 permissions:
   contents: read
@@ -32,8 +32,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }}
+      - name: Verify checkout revision
+        shell: bash
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - name: Configure fresh source-bound build
+        run: >-
+          ${{ matrix.python }} -B tools/configure_candidate.py --preset "${{ matrix.configure }}"
+          --build "build/${{ matrix.configure }}" --expect-source "${{ github.event.pull_request.head.sha || github.sha }}"
       - name: Build
         run: cmake --build --preset ${{ matrix.build }} --parallel
       - name: Run CPU tests
@@ -45,6 +54,22 @@ jobs:
           ${{ matrix.python }} tools/package_runtime.py --build "build/${{ matrix.configure }}" --config "${{ matrix.config }}"
           --prefix "${{ runner.temp }}/PBR 安装 ${{ matrix.config }}"
           --archive "build/packages/PBR-RenderLab-${{ matrix.build }}.zip"
+          --expect-source "${{ github.event.pull_request.head.sha || github.sha }}"
+      - name: Test four relocated Windows scenes with software OpenGL
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'mesa-ci.7z'
+          $mesa = Join-Path $env:RUNNER_TEMP 'mesa-ci'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1') {
+            throw 'Wrong Mesa driver archive'
+          }
+          7z x $archive "-o$mesa" x64/opengl32.dll x64/libgallium_wgl.dll x64/dxil.dll -y
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot extract CI WGL driver' }
+          python -B tests/relocated_scenes.py build/packages/PBR-RenderLab-windows-release.zip --mesa "$mesa/x64"
       - name: Upload runtime ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -6,7 +6,9 @@
 #include <stdexcept>
 #include <string_view>
 
-int main() {
+int main(int argc, char** argv) {
+    const bool temporal = argc == 2 && std::string_view(argv[1]) == "--temporal";
+    if (argc != 1 && !temporal) return 2;
     @autoreleasepool {
         // GLFW pumps Cocoa on this main thread. performClose follows the same AppKit
         // delegate path as the title bar's close button, with no accessibility grant.
@@ -22,6 +24,10 @@ int main() {
         }];
 
         renderlab::Options options;
+        if (temporal) {
+            options.scene = renderlab::Scene::Temporal;
+            options.aa = renderlab::AaMode::Taa;
+        }
         options.smoke = true;
         options.frames = 10000;
         try {

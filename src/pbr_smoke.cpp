@@ -272,6 +272,41 @@ void presentationPixels(Probe probe, Presenter& presenter, int width, int height
     }
 }
 
+void singleSphereFraming(const std::filesystem::path& assets, Checks& checks) {
+    constexpr int width = 160, height = 120;
+    constexpr float aspect = static_cast<float>(width) / height;
+    PbrScene gallery(assets, "lit", aspect);
+    HdrTarget target;
+    target.resize(width, height);
+    const auto drawDepth = [&] {
+        target.begin();
+        gallery.draw(width, height);
+        target.bindRead();
+        std::vector<float> depth(width * height);
+        glReadPixels(0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+        return depth;
+    };
+    gallery.setSingleSphere(true, aspect);
+    const auto referenceDepth = drawDepth();
+    checks.require(referenceDepth[(height / 2) * width + width / 2] < 1 && referenceDepth.front() == 1,
+                   "single sphere silhouette");
+    gallery.setSingleSphere(false, aspect);
+    gallery.camera.setFov(75);
+    gallery.setSingleSphere(true, aspect);
+    const auto switchedDepth = drawDepth();
+    const auto coveredPixels = [](const std::vector<float>& depth) {
+        return std::count_if(depth.begin(), depth.end(), [](float d) { return d < 1; });
+    };
+    std::cout << "Single sphere 48/75 FOV entry foreground=" << coveredPixels(referenceDepth) << '/'
+              << coveredPixels(switchedDepth) << " depth pixels=" << referenceDepth.size() << '\n';
+    checks.require(switchedDepth == referenceDepth, "single sphere FOV entry pixel comparison");
+    gallery.camera.zoom(2);
+    gallery.camera.orbit(22, -7);
+    gallery.camera.setFov(32);
+    gallery.camera.reset();
+    checks.require(drawDepth() == referenceDepth, "single sphere R pixel comparison");
+}
+
 } // namespace
 
 void verifyPbrPixels(const std::filesystem::path& assets, Presenter& presenter, int width, int height) {
@@ -282,6 +317,7 @@ void verifyPbrPixels(const std::filesystem::path& assets, Presenter& presenter, 
     analyticPixels(assets/"shaders",probe);
     texturedPixels(assets,probe);
     presentationPixels(probe,presenter,width,height);
+    singleSphereFraming(assets, checks);
     std::cout << "M3 numerical assertions=" << checks.count << '\n';
 }
 

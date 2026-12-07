@@ -121,6 +121,7 @@ def run_suite(executable, output, temp):
         else:
             markers += ["M3 numerical assertions="]
             markers += ["M3 gallery foreground pixels="] if view=="lit" else ["M3 gallery factor assertions=25"]
+            markers += ["Single sphere 48/75 FOV entry foreground="]
         extra = ["--capture",str(bottle)] if scene=="assets" else []
         log = run(name, ["--scene",scene,"--view",view,*extra], 0, markers)
         if scene == "assets":

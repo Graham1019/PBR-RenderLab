@@ -38,6 +38,7 @@ void AssetScene::load(const std::filesystem::path& path, float aspect, std::uint
     lights = nextLights;
     camera = nextCamera;
     selectedMaterial_ = 0;
+    ++revision_;
     error_.clear();
 }
 
@@ -50,9 +51,10 @@ AssetScene::AssetScene(const std::filesystem::path& assets, const std::optional<
     load(path, aspect);
 }
 
-void AssetScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow) const {
+void AssetScene::draw(int width, int height, const IblSettings& ibl, const ShadowSettings& shadow,
+                    TemporalFrame* frame) const {
     model_->gpu.draw(camera.view(), camera.projection(width, height), view_, normalMap_, lights, camera.position(),
-                     ibl, shadow);
+                     ibl, shadow, frame);
 }
 
 int AssetScene::verifyDisplayedFixture(int width, int height) const {
@@ -97,10 +99,13 @@ void AssetScene::controls(float aspect) {
         ImGui::EndCombo();
     }
     if (!error_.empty()) ImGui::TextWrapped("%s", error_.c_str());
-    materialViewControls(view_);
-    if (usesLightingPass(view_)) lightingControls(lights, lightCenter_, lightRadius_);
-    ImGui::Checkbox("Enable normal map", &normalMap_);
-    if (ImGui::Button("Reset camera (R)")) camera.reset();
+    if (materialViewControls(view_)) ++revision_;
+    if (usesLightingPass(view_) && lightingControls(lights, lightCenter_, lightRadius_)) ++revision_;
+    if (ImGui::Checkbox("Enable normal map", &normalMap_)) ++revision_;
+    if (ImGui::Button("Reset camera (R)")) {
+        camera.reset();
+        ++revision_;
+    }
     const auto& model = *model_;
     ImGui::Text("%zu meshes / %zu primitives / %zu nodes", model.info.meshes, model.info.primitives,
                 model.info.nodes);

@@ -1,10 +1,18 @@
 #version 410 core
+in vec4 currentClip;
+in vec4 previousClip;
+in vec2 eyeDepth;
 in vec3 worldPosition;
 in vec3 worldNormal;
 in vec3 worldTangent;
 flat in float handedness;
 in vec2 uv0;
 layout(location = 0) out vec4 outColor;
+
+layout(location = 1) out vec4 motionData;
+layout(location = 2) out float rawDepth;
+uniform bool uTemporal;
+uniform bool uKnownInstance;
 
 uniform sampler2D uBaseColor;
 uniform sampler2D uMetallicRoughness;
@@ -113,7 +121,28 @@ void addLight(vec3 n, vec3 v, vec3 l, vec3 incident, vec3 c, float metallic, flo
     specular += incident * distribution * projectedVisibility * fresnel;
 }
 
+bool insideClip(vec4 clip) {
+    return !any(isnan(clip)) && !any(isinf(clip)) && clip.w > 0.0 &&
+           all(lessThanEqual(abs(clip.xyz), vec3(clip.w)));
+}
+
+void writeMotion() {
+    motionData = vec4(0);
+    rawDepth = 0.0;
+    if (!uTemporal) return;
+    if (isnan(eyeDepth.x) || isinf(eyeDepth.x) || eyeDepth.x <= 0.0) return;
+    rawDepth = eyeDepth.x;
+    if (!uKnownInstance || !insideClip(currentClip) || !insideClip(previousClip) ||
+        isnan(eyeDepth.y) || isinf(eyeDepth.y) || eyeDepth.y <= 0.0) return;
+    // Smooth interpolation uses the current raster clip.w. Divide both homogeneous
+    // positions here, once they describe the same perspective-correct surface point.
+    vec3 currentNdc = currentClip.xyz / currentClip.w;
+    vec3 previousNdc = previousClip.xyz / previousClip.w;
+    motionData = vec4(0.5 * (currentNdc.xy - previousNdc.xy), eyeDepth.y, 1.0);
+}
+
 void main() {
+    writeMotion();
     vec4 base = uBaseColorFactor;
     if ((uTextures & 1) != 0) base *= texture(uBaseColor, uv0);
     vec2 mr = uSurface.xy;

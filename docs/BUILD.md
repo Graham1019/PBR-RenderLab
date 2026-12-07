@@ -7,16 +7,33 @@
 在仓库根目录执行。Debug 和 Release 使用不同的构建树。
 
 ```sh
-cmake --preset mac-debug
-cmake --build --preset mac-debug --parallel
-ctest --preset mac-debug
-./build/mac-debug/bin/Debug/pbr_renderlab --scene assets
-
-cmake --preset mac-release
-cmake --build --preset mac-release --parallel
-ctest --preset mac-release
-./build/mac-release/bin/Release/pbr_renderlab --scene assets --smoke --frames 5
+for config in mac-debug mac-release; do
+    python3 tools/with_gpu_lock.py --mode cpu -- cmake --preset "$config"
+    python3 tools/with_gpu_lock.py --mode cpu -- cmake --build --preset "$config" --parallel 4
+    python3 tools/with_gpu_lock.py --mode cpu -- ctest --preset "$config" --output-on-failure
+done
+python3 tools/with_gpu_lock.py --mode gpu -- build/mac-release/bin/Release/pbr_renderlab --scene temporal
 ```
+
+### 同机并行的 macOS 运行
+
+本机的工具通过 `~/Library/Caches/GrahamGraphicsLab/` 内的 `host-load.lock` 与 `gpu-validation.lock` 协调三个项目。构建、CTest、离线序列分析使用 `--mode cpu`（共享 host）。图形进程和普通窗口使用 `--mode gpu`（共享 host、独占 GPU），整个计时实验使用 `--mode benchmark`（两把锁均独占）。锁按 host → GPU 非阻塞取得，竞争时启动器返回 75，应稍后重跑。先退出由自己启动的持续渲染窗口，再开启正式计时。以下历史回归命令在共享 Mac 上也由对应模式的启动器运行一次，其子进程沿用该次所有权。[启动器](../tools/with_gpu_lock.py)
+
+从仓库根目录逐条运行。普通演示按 Escape 退出，随后启动下一条。质量实验的分析阶段需要 NumPy 与 Pillow；性能脚本只用 Python 标准库。
+
+```sh
+app=build/mac-release/bin/Release/pbr_renderlab
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene temporal --aa off
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene temporal --aa jitter-only --still
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene temporal --motion-view rejection --camera-track
+python3 tools/with_gpu_lock.py --mode gpu -- "$app" --scene assets --view lit --ibl --taa
+python3 tools/with_gpu_lock.py --mode gpu -- python3 -B tests/run_temporal_checks.py "$app" --output build/temporal-gpu
+python3 tools/with_gpu_lock.py --mode gpu -- python3 -B tools/temporal_quality.py "$app" --output build/temporal-quality --step capture
+python3 tools/with_gpu_lock.py --mode cpu -- python3 -B tools/temporal_quality.py "$app" --output build/temporal-quality --step analyze
+python3 tools/with_gpu_lock.py --mode benchmark -- python3 -B tools/temporal_performance.py "$app" --output build/temporal-performance
+```
+
+时域质量采集使用真实 320×200 像素和 1280×800 参考，适用可打开这两种 framebuffer 的桌面。使用新的输出目录，可保留每轮原始数据。短确定性采集可用 `--scene temporal --extent 320x200 --sequence NEW_DIR --run-frames 32 --cut-frame 25`，第 25 帧切镜。常规窗口使用实际 framebuffer 尺寸。定向负例及独立参考见[时域契约](TEMPORAL.md)与[序列说明](validation/temporal/SEQUENCE.md)。
 
 ## Windows · 多配置生成器
 
@@ -55,7 +72,7 @@ bin/<配置>/
   pbr_renderlab[.exe]
   renderlab_window_close        # macOS 测试构建
   assets/
-    shaders/                    # 几何、PBR、显示、环境烘焙、阴影
+    shaders/                    # 几何、PBR、显示、环境烘焙、阴影、运动诊断和时域 resolve
     environments/               # 摄影 HDR、来源和 CC0 文本
     models/WaterBottle/{WaterBottle.glb,CC0-1.0.txt,Upstream-README.md}
     models/diagnostic/          # glTF、GLB、BIN、PNG、JPEG
@@ -143,11 +160,32 @@ macOS 测试目录还包含 `renderlab_window_resize`。它调整自身窗口，
 
 ```sh
 dest="/private/tmp/PBR 图形实验 Release"
-python3 tools/package_runtime.py --build build/mac-release --config Release --prefix "$dest" --archive build/packages/PBR-RenderLab-mac-release.zip
-(cd /tmp && "$dest/pbr_renderlab" --scene assets --ibl --shadow)
+python3 tools/with_gpu_lock.py --mode cpu -- python3 tools/package_runtime.py --build build/mac-release --config Release --prefix "$dest" --archive build/packages/PBR-RenderLab-mac-release.zip
+launcher="$PWD/tools/with_gpu_lock.py"
+(cd /tmp && python3 "$launcher" --mode gpu -- "$dest/pbr_renderlab" --scene temporal --run-frames 6)
 python3 tools/package_runtime.py --verify "$dest"
 ```
 
 Windows CI 使用相同脚本，将构建树换为 build/windows-vs2022，配置选 Release。手动安装可用 `cmake --install build/mac-release --config Release --prefix "$dest"`。原生安装不生成 ZIP 或脚本清单。通过 `--version` 可直接核对程序内嵌的实际源码和配置。`--benchmark direct --output result.json` 与 `--memory-check` 分别执行固定实验和独立模型切换。所有生产 Shader 均支持 GLSL 410 core。[性能命令](PERFORMANCE.md) · [运行包说明](RUN_PACKAGE.md)
 
 遇到 OpenGL context 创建失败时，检查图形会话和驱动的 4.1 Core 支持。资源错误包含具体路径，先用 `--version` 核对运行文件，再用包清单定位缺失或修改的文件。资产因取景、变换或预算被拒绝时，根据导入诊断检查尺度、包围盒和旧/新品资源重叠。[资产子集](ASSET_FORMAT.md) · [M7 验证](validation/M7.md)
+
+### T6.1 正式候选的来源校验
+
+在干净的冻结提交上，从空目录配置候选。示例使用 Bash；Windows 以 windows-vs2022 为 preset，构建和打包都指定 Release。本机离线配置可追加 `--archives <目录>`，其中 glfw.tar.gz、glm.tar.gz、imgui.tar.gz 使用 Dependencies.cmake 的上游 SHA-256。
+
+```sh
+revision=$(git rev-parse HEAD)
+python3 -B tools/configure_candidate.py --preset mac-release --build build/candidate --expect-source "$revision"
+cmake --build build/candidate --config Release --parallel
+ctest --test-dir build/candidate -C Release --output-on-failure --no-tests=error
+python3 -B tools/package_runtime.py --build build/candidate --config Release --expect-source "$revision" \
+  --prefix "/tmp/PBR 安装" --archive build/packages/PBR-RenderLab-candidate.zip
+python3 -B tools/package_runtime.py --verify "/tmp/PBR 安装" --expect-source "$revision" --build build/candidate
+```
+
+正式路径在配置时确定提交，在新构建树中编译，从 CMake 验证过的上游归档中私有解包外部依赖，并在链接后复核依赖目录摘要。链接后记录可执行文件字节、配置和编译器。生成的版本头写入程序，打包时运行 `--version` 并检查 Mach-O arm64 或 PE x64 文件头。Windows 安装规则从 MSVC x64 CRT 目录选择再分发库，在配置时记录各 DLL 的 SHA-256。
+
+打包器独立读取指定 Git 提交中的全部 assets、使用说明与随仓库提供的许可，对照真实安装目录和再次解压出的 ZIP。Shader、模型、HDR、纹理按原始字节比较；说明和许可文本允许 LF/CRLF 差异。三份外部依赖许可校验已固定的上游文本摘要。包内 schema 2 清单逐文件记录实际字节数和 SHA-256，并保留编译配置、来源文件及比较口径。`--verify` 可在本机离线验证提取目录与随包清单；追加上述 `--expect-source` 和 `--build` 可独立对照 Git 对象与本次构建记录。整包 SHA-256 用于分发后的核对。这套检查依赖可信的 Git 对象、构建主机、工具链及构建记录，二进制的字节级可复现性尚未验证。
+
+Windows CI 从已校验 ZIP 的独立中文空格目录运行四个场景；仅给该临时副本附加固定版本的 Mesa WGL 软件驱动并验证 llvmpipe 渲染器名。用户收到的 Windows ZIP 使用系统图形驱动，真机 GPU 另行验收。

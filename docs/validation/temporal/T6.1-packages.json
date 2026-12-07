@@ -1,0 +1,943 @@
+{
+  "macos-arm64": {
+    "previous": {
+      "name": "PBR-RenderLab-temporal-macos-arm64.zip",
+      "bytes": 10865745,
+      "sha256": "db457e2102c83d231fc2cc427dbc51fb091a488814e7fb201949dab412082507"
+    },
+    "candidate": {
+      "name": "PBR-RenderLab-T6.1-macos-arm64.zip",
+      "bytes": 10869492,
+      "sha256": "b89445f91e2c53c012e6b0fcedfa1b24c42661367fc27fb000bf7d0d3171ef5f",
+      "manifest": {
+        "schema": 2,
+        "source": "8fa0b28123833f0422962b79aad490cd081a81d8",
+        "system": "Darwin",
+        "config": "Release",
+        "files": {
+          "RUN_PACKAGE.md": {
+            "bytes": 2806,
+            "sha256": "6257ee091515b2a057a86cf054dd250b5fe72a2369b4460b8b98b471f538f525"
+          },
+          "assets/environments/CC0-1.0.txt": {
+            "bytes": 6533,
+            "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+          },
+          "assets/environments/SOURCE.md": {
+            "bytes": 712,
+            "sha256": "86ec7f049401295db76ea6a101a875ffa8b0b63fe2eca3bff7b02ed3d4d03549"
+          },
+          "assets/environments/studio_small_09_1k.hdr": {
+            "bytes": 1615248,
+            "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45"
+          },
+          "assets/licenses/Apache-2.0.txt": {
+            "bytes": 11358,
+            "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          },
+          "assets/licenses/CC0-1.0.txt": {
+            "bytes": 7048,
+            "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+          },
+          "assets/licenses/GLFW.md": {
+            "bytes": 904,
+            "sha256": "149704059b5d0bf551637e50042dd4de9c2cae921021f6636298911e3a5f9462"
+          },
+          "assets/licenses/GLM.txt": {
+            "bytes": 2865,
+            "sha256": "62d2d642c7d054d4fb4c9b42faad617d6c88fcd91e317f8035aa9f277cc159c3"
+          },
+          "assets/licenses/ImGui.txt": {
+            "bytes": 1083,
+            "sha256": "c80c5789748d955c4a650562baa0d750494e2c7128c2ca66aaebe2e3c4e198bf"
+          },
+          "assets/licenses/LICENSE": {
+            "bytes": 3014,
+            "sha256": "cbb325cd4ac5bd06717ffa34a322b984f9d285e4c67c8ca1b7380d6ef08c2a77"
+          },
+          "assets/licenses/cgltf.txt": {
+            "bytes": 1066,
+            "sha256": "f619925f80ef862497aaf8e8155ef218fa6a2190055129523ca3df9119a9ba95"
+          },
+          "assets/licenses/mikktspace.h": {
+            "bytes": 8209,
+            "sha256": "17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0"
+          },
+          "assets/licenses/stb.txt": {
+            "bytes": 2588,
+            "sha256": "eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7"
+          },
+          "assets/models/WaterBottle/CC0-1.0.txt": {
+            "bytes": 6533,
+            "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+          },
+          "assets/models/WaterBottle/Upstream-README.md": {
+            "bytes": 1004,
+            "sha256": "4ddb88bb6b835ab1b658041f1c5391b5b2128be65725d1ef84b1e434d818eb1c"
+          },
+          "assets/models/WaterBottle/WaterBottle.glb": {
+            "bytes": 8966700,
+            "sha256": "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b"
+          },
+          "assets/models/diagnostic/channels.png": {
+            "bytes": 86,
+            "sha256": "30166a4ecacc9093784b3064eed7bca6dd83cd2cc23456e156eb8dbe24b5c4ad"
+          },
+          "assets/models/diagnostic/diagnostic.bin": {
+            "bytes": 416,
+            "sha256": "38d5c371a9a7e15d27f5fee86999cf0a8220719b2061a09917780402b9fe86e2"
+          },
+          "assets/models/diagnostic/diagnostic.glb": {
+            "bytes": 3232,
+            "sha256": "2919beaaa600793ad1fc13f27ec7283f4901f7bc903197624dfa7469e44cf163"
+          },
+          "assets/models/diagnostic/diagnostic.gltf": {
+            "bytes": 4740,
+            "sha256": "0f01469059bceac459e17b12d87ea6207dd9665880a3c7aa9f8698d0e80ad148"
+          },
+          "assets/models/diagnostic/diagonal.png": {
+            "bytes": 73,
+            "sha256": "bbeada582c0f88454a310e3463de9a5b8238222af21e0a40051ceaffb7754358"
+          },
+          "assets/models/diagnostic/flat.png": {
+            "bytes": 73,
+            "sha256": "5b2e811855bb2bdd40c984c48b4c8354b248add438a2229dd3458054fe2e0a9a"
+          },
+          "assets/models/diagnostic/gray.jpg": {
+            "bytes": 137,
+            "sha256": "9c2cd5b056a60ad9c094ae985cff6151124767e505907d81d8e28c211a6b9b95"
+          },
+          "assets/models/diagnostic/normal.png": {
+            "bytes": 86,
+            "sha256": "8c027a6ad0d5216f5ee9ee1a2a3358faf66680a0f14e919ed30d6e322c27c4d6"
+          },
+          "assets/models/diagnostic/seam.bin": {
+            "bytes": 368,
+            "sha256": "3766eb7a13e1e928a45ab22eff5f20157510f726d13ed3a58fcb1bbb469c1cbe"
+          },
+          "assets/models/diagnostic/seam.glb": {
+            "bytes": 2056,
+            "sha256": "ff0e3bf8387fa19f5e44bd981ffe5aaad24179e153361485fb53cdc17f2c2bd8"
+          },
+          "assets/models/diagnostic/seam.gltf": {
+            "bytes": 2515,
+            "sha256": "c676b96e83d03d704cf391584d6c785e79efe7952da28b91986766e5ce6d63a8"
+          },
+          "assets/models/diagnostic/varying.bin": {
+            "bytes": 148,
+            "sha256": "4a8d1a1043a2d476b0557563c6c0ecc75e2ca650c46c1fa42011cf19147eaeab"
+          },
+          "assets/models/diagnostic/varying.gltf": {
+            "bytes": 1699,
+            "sha256": "9aecd4e8948472548d3d95980e415951809f6ee27d63cf7a0eb12ea4210fbf1f"
+          },
+          "assets/shaders/environment_background.frag": {
+            "bytes": 501,
+            "sha256": "a0040fd70eb63d5d5f57cce7f7d49941b70b5758bca78c015cea4b10c78c4eac"
+          },
+          "assets/shaders/geometry.frag": {
+            "bytes": 459,
+            "sha256": "1ea6cb1e2fb10e007356de69dccf5a972d3a8fcbb05b7a5494197e8271fc688f"
+          },
+          "assets/shaders/geometry.vert": {
+            "bytes": 506,
+            "sha256": "848d817d9deb54175e08ca0f1a09e597afd014f7fab58d7d0baa6551e10a5041"
+          },
+          "assets/shaders/ibl_bake.frag": {
+            "bytes": 3792,
+            "sha256": "b8f019c5334e75ac33de521c26cbed9f0633efe2ea7236f86ff83f61376e4454"
+          },
+          "assets/shaders/ibl_bake.vert": {
+            "bytes": 153,
+            "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+          },
+          "assets/shaders/material.frag": {
+            "bytes": 9494,
+            "sha256": "83926d49ab055120b22de8a7dfb2e409ade594da5f7c43722c5f7e99639bee61"
+          },
+          "assets/shaders/material.vert": {
+            "bytes": 1183,
+            "sha256": "4a5c9d31b63a41fd659b31778055d7d663215964f3e9d51c1ebaa47533886a06"
+          },
+          "assets/shaders/motion_view.frag": {
+            "bytes": 663,
+            "sha256": "5f2373a46fa36fd0ca8b6b9fca74d909c517392113b09637082d37cff8e65ddf"
+          },
+          "assets/shaders/present.frag": {
+            "bytes": 480,
+            "sha256": "bd02e8be47ed6bfc6d62ac25ab2d54e71e3eb51659a4e2605422ff7c53051d86"
+          },
+          "assets/shaders/present.vert": {
+            "bytes": 153,
+            "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+          },
+          "assets/shaders/shadow_depth.frag": {
+            "bytes": 118,
+            "sha256": "2daf90658bf1e2d71933bf2d4dbf3728ab1dfe1506a6190117514bff8d0c57ec"
+          },
+          "assets/shaders/shadow_depth.vert": {
+            "bytes": 172,
+            "sha256": "8592fcfcbe0a648a227b2435f3042157320a5cdf5b0d462e5e357d054c14f2e6"
+          },
+          "assets/shaders/shadow_preview.frag": {
+            "bytes": 206,
+            "sha256": "6a2ac5cf98ff3ddab7530b4065f771b9e73a780d48c4b5a6a5c5f39214bf9318"
+          },
+          "assets/shaders/temporal_reasons.frag": {
+            "bytes": 625,
+            "sha256": "49438c3a7aead286b7c6ce1ba148ce584f1c8d32885e66713efd9acb704a9d54"
+          },
+          "assets/shaders/temporal_resolve.frag": {
+            "bytes": 5527,
+            "sha256": "21dad86bff60364414260ae4ba80a9f2f0645124474384fa523e575ed8a36dd0"
+          },
+          "assets/shaders/triangle.frag": {
+            "bytes": 135,
+            "sha256": "1d1994878f1128051d5239d183f8b97678a01e7c599eaa43a2d6b5fe746b28c4"
+          },
+          "assets/shaders/triangle.vert": {
+            "bytes": 201,
+            "sha256": "66f870c91b3e499812b3eafc9d686bb462530f23014530b48316ff4639e2988b"
+          },
+          "pbr_renderlab": {
+            "bytes": 1862928,
+            "sha256": "994d9d63558477224a9da51255c67f0bd08e73c5c3f82a6d42ef7ef1ebb3a59a"
+          }
+        },
+        "provenance": {
+          "build": {
+            "source": "8fa0b28123833f0422962b79aad490cd081a81d8",
+            "config": "Release",
+            "compiler": "AppleClang 21.0.0.21000101",
+            "fetchcontent_trees": {
+              "glfw": "a3d7d74b18df05ec1978709985b19bb8243ca962c3ecff1d530ea1cba0f2f36d",
+              "glm": "e559e06c3a5b974b2aa583a931a01d766c07bf10a11e7f6700c73c90c7243f08",
+              "imgui": "08fab3f610b108a47398b9040d055d98a457629425b92a62a44d19c18ea55b5c"
+            },
+            "outputs": {
+              "pbr_renderlab": "994d9d63558477224a9da51255c67f0bd08e73c5c3f82a6d42ef7ef1ebb3a59a"
+            }
+          },
+          "tracked": {
+            "RUN_PACKAGE.md": {
+              "git_path": "docs/RUN_PACKAGE.md",
+              "comparison": "lf",
+              "sha256": "6257ee091515b2a057a86cf054dd250b5fe72a2369b4460b8b98b471f538f525"
+            },
+            "assets/licenses/cgltf.txt": {
+              "git_path": "third_party/cgltf/LICENSE",
+              "comparison": "lf",
+              "sha256": "f619925f80ef862497aaf8e8155ef218fa6a2190055129523ca3df9119a9ba95"
+            },
+            "assets/licenses/stb.txt": {
+              "git_path": "third_party/stb/LICENSE",
+              "comparison": "lf",
+              "sha256": "eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7"
+            },
+            "assets/licenses/mikktspace.h": {
+              "git_path": "third_party/mikktspace/mikktspace.h",
+              "comparison": "bytes",
+              "sha256": "17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0"
+            },
+            "assets/licenses/LICENSE": {
+              "git_path": "third_party/glad/LICENSE",
+              "comparison": "lf",
+              "sha256": "cbb325cd4ac5bd06717ffa34a322b984f9d285e4c67c8ca1b7380d6ef08c2a77"
+            },
+            "assets/licenses/CC0-1.0.txt": {
+              "git_path": "third_party/glad/CC0-1.0.txt",
+              "comparison": "lf",
+              "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+            },
+            "assets/licenses/Apache-2.0.txt": {
+              "git_path": "third_party/glad/Apache-2.0.txt",
+              "comparison": "lf",
+              "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+            },
+            "assets/environments/CC0-1.0.txt": {
+              "git_path": "assets/environments/CC0-1.0.txt",
+              "comparison": "lf",
+              "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+            },
+            "assets/environments/SOURCE.md": {
+              "git_path": "assets/environments/SOURCE.md",
+              "comparison": "lf",
+              "sha256": "86ec7f049401295db76ea6a101a875ffa8b0b63fe2eca3bff7b02ed3d4d03549"
+            },
+            "assets/environments/studio_small_09_1k.hdr": {
+              "git_path": "assets/environments/studio_small_09_1k.hdr",
+              "comparison": "bytes",
+              "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45"
+            },
+            "assets/models/WaterBottle/CC0-1.0.txt": {
+              "git_path": "assets/models/WaterBottle/CC0-1.0.txt",
+              "comparison": "lf",
+              "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+            },
+            "assets/models/WaterBottle/Upstream-README.md": {
+              "git_path": "assets/models/WaterBottle/Upstream-README.md",
+              "comparison": "lf",
+              "sha256": "4ddb88bb6b835ab1b658041f1c5391b5b2128be65725d1ef84b1e434d818eb1c"
+            },
+            "assets/models/WaterBottle/WaterBottle.glb": {
+              "git_path": "assets/models/WaterBottle/WaterBottle.glb",
+              "comparison": "bytes",
+              "sha256": "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b"
+            },
+            "assets/models/diagnostic/channels.png": {
+              "git_path": "assets/models/diagnostic/channels.png",
+              "comparison": "bytes",
+              "sha256": "30166a4ecacc9093784b3064eed7bca6dd83cd2cc23456e156eb8dbe24b5c4ad"
+            },
+            "assets/models/diagnostic/diagnostic.bin": {
+              "git_path": "assets/models/diagnostic/diagnostic.bin",
+              "comparison": "bytes",
+              "sha256": "38d5c371a9a7e15d27f5fee86999cf0a8220719b2061a09917780402b9fe86e2"
+            },
+            "assets/models/diagnostic/diagnostic.glb": {
+              "git_path": "assets/models/diagnostic/diagnostic.glb",
+              "comparison": "bytes",
+              "sha256": "2919beaaa600793ad1fc13f27ec7283f4901f7bc903197624dfa7469e44cf163"
+            },
+            "assets/models/diagnostic/diagnostic.gltf": {
+              "git_path": "assets/models/diagnostic/diagnostic.gltf",
+              "comparison": "bytes",
+              "sha256": "0f01469059bceac459e17b12d87ea6207dd9665880a3c7aa9f8698d0e80ad148"
+            },
+            "assets/models/diagnostic/diagonal.png": {
+              "git_path": "assets/models/diagnostic/diagonal.png",
+              "comparison": "bytes",
+              "sha256": "bbeada582c0f88454a310e3463de9a5b8238222af21e0a40051ceaffb7754358"
+            },
+            "assets/models/diagnostic/flat.png": {
+              "git_path": "assets/models/diagnostic/flat.png",
+              "comparison": "bytes",
+              "sha256": "5b2e811855bb2bdd40c984c48b4c8354b248add438a2229dd3458054fe2e0a9a"
+            },
+            "assets/models/diagnostic/gray.jpg": {
+              "git_path": "assets/models/diagnostic/gray.jpg",
+              "comparison": "bytes",
+              "sha256": "9c2cd5b056a60ad9c094ae985cff6151124767e505907d81d8e28c211a6b9b95"
+            },
+            "assets/models/diagnostic/normal.png": {
+              "git_path": "assets/models/diagnostic/normal.png",
+              "comparison": "bytes",
+              "sha256": "8c027a6ad0d5216f5ee9ee1a2a3358faf66680a0f14e919ed30d6e322c27c4d6"
+            },
+            "assets/models/diagnostic/seam.bin": {
+              "git_path": "assets/models/diagnostic/seam.bin",
+              "comparison": "bytes",
+              "sha256": "3766eb7a13e1e928a45ab22eff5f20157510f726d13ed3a58fcb1bbb469c1cbe"
+            },
+            "assets/models/diagnostic/seam.glb": {
+              "git_path": "assets/models/diagnostic/seam.glb",
+              "comparison": "bytes",
+              "sha256": "ff0e3bf8387fa19f5e44bd981ffe5aaad24179e153361485fb53cdc17f2c2bd8"
+            },
+            "assets/models/diagnostic/seam.gltf": {
+              "git_path": "assets/models/diagnostic/seam.gltf",
+              "comparison": "bytes",
+              "sha256": "c676b96e83d03d704cf391584d6c785e79efe7952da28b91986766e5ce6d63a8"
+            },
+            "assets/models/diagnostic/varying.bin": {
+              "git_path": "assets/models/diagnostic/varying.bin",
+              "comparison": "bytes",
+              "sha256": "4a8d1a1043a2d476b0557563c6c0ecc75e2ca650c46c1fa42011cf19147eaeab"
+            },
+            "assets/models/diagnostic/varying.gltf": {
+              "git_path": "assets/models/diagnostic/varying.gltf",
+              "comparison": "bytes",
+              "sha256": "9aecd4e8948472548d3d95980e415951809f6ee27d63cf7a0eb12ea4210fbf1f"
+            },
+            "assets/shaders/environment_background.frag": {
+              "git_path": "assets/shaders/environment_background.frag",
+              "comparison": "bytes",
+              "sha256": "a0040fd70eb63d5d5f57cce7f7d49941b70b5758bca78c015cea4b10c78c4eac"
+            },
+            "assets/shaders/geometry.frag": {
+              "git_path": "assets/shaders/geometry.frag",
+              "comparison": "bytes",
+              "sha256": "1ea6cb1e2fb10e007356de69dccf5a972d3a8fcbb05b7a5494197e8271fc688f"
+            },
+            "assets/shaders/geometry.vert": {
+              "git_path": "assets/shaders/geometry.vert",
+              "comparison": "bytes",
+              "sha256": "848d817d9deb54175e08ca0f1a09e597afd014f7fab58d7d0baa6551e10a5041"
+            },
+            "assets/shaders/ibl_bake.frag": {
+              "git_path": "assets/shaders/ibl_bake.frag",
+              "comparison": "bytes",
+              "sha256": "b8f019c5334e75ac33de521c26cbed9f0633efe2ea7236f86ff83f61376e4454"
+            },
+            "assets/shaders/ibl_bake.vert": {
+              "git_path": "assets/shaders/ibl_bake.vert",
+              "comparison": "bytes",
+              "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+            },
+            "assets/shaders/material.frag": {
+              "git_path": "assets/shaders/material.frag",
+              "comparison": "bytes",
+              "sha256": "83926d49ab055120b22de8a7dfb2e409ade594da5f7c43722c5f7e99639bee61"
+            },
+            "assets/shaders/material.vert": {
+              "git_path": "assets/shaders/material.vert",
+              "comparison": "bytes",
+              "sha256": "4a5c9d31b63a41fd659b31778055d7d663215964f3e9d51c1ebaa47533886a06"
+            },
+            "assets/shaders/motion_view.frag": {
+              "git_path": "assets/shaders/motion_view.frag",
+              "comparison": "bytes",
+              "sha256": "5f2373a46fa36fd0ca8b6b9fca74d909c517392113b09637082d37cff8e65ddf"
+            },
+            "assets/shaders/present.frag": {
+              "git_path": "assets/shaders/present.frag",
+              "comparison": "bytes",
+              "sha256": "bd02e8be47ed6bfc6d62ac25ab2d54e71e3eb51659a4e2605422ff7c53051d86"
+            },
+            "assets/shaders/present.vert": {
+              "git_path": "assets/shaders/present.vert",
+              "comparison": "bytes",
+              "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+            },
+            "assets/shaders/shadow_depth.frag": {
+              "git_path": "assets/shaders/shadow_depth.frag",
+              "comparison": "bytes",
+              "sha256": "2daf90658bf1e2d71933bf2d4dbf3728ab1dfe1506a6190117514bff8d0c57ec"
+            },
+            "assets/shaders/shadow_depth.vert": {
+              "git_path": "assets/shaders/shadow_depth.vert",
+              "comparison": "bytes",
+              "sha256": "8592fcfcbe0a648a227b2435f3042157320a5cdf5b0d462e5e357d054c14f2e6"
+            },
+            "assets/shaders/shadow_preview.frag": {
+              "git_path": "assets/shaders/shadow_preview.frag",
+              "comparison": "bytes",
+              "sha256": "6a2ac5cf98ff3ddab7530b4065f771b9e73a780d48c4b5a6a5c5f39214bf9318"
+            },
+            "assets/shaders/temporal_reasons.frag": {
+              "git_path": "assets/shaders/temporal_reasons.frag",
+              "comparison": "bytes",
+              "sha256": "49438c3a7aead286b7c6ce1ba148ce584f1c8d32885e66713efd9acb704a9d54"
+            },
+            "assets/shaders/temporal_resolve.frag": {
+              "git_path": "assets/shaders/temporal_resolve.frag",
+              "comparison": "bytes",
+              "sha256": "21dad86bff60364414260ae4ba80a9f2f0645124474384fa523e575ed8a36dd0"
+            },
+            "assets/shaders/triangle.frag": {
+              "git_path": "assets/shaders/triangle.frag",
+              "comparison": "bytes",
+              "sha256": "1d1994878f1128051d5239d183f8b97678a01e7c599eaa43a2d6b5fe746b28c4"
+            },
+            "assets/shaders/triangle.vert": {
+              "git_path": "assets/shaders/triangle.vert",
+              "comparison": "bytes",
+              "sha256": "66f870c91b3e499812b3eafc9d686bb462530f23014530b48316ff4639e2988b"
+            }
+          }
+        },
+        "architecture": "arm64"
+      }
+    },
+    "added": [],
+    "removed": [],
+    "changed": [
+      "pbr_renderlab"
+    ]
+  },
+  "windows-x64": {
+    "previous": {
+      "name": "PBR-RenderLab-temporal-windows-x64.zip",
+      "bytes": 11277032,
+      "sha256": "0306b471e8872263ea6c1afc73324f953541ea0bdd33ab5c6b6dc8dbaaf7d06f"
+    },
+    "candidate": {
+      "name": "PBR-RenderLab-T6.1-windows-x64.zip",
+      "bytes": 11280816,
+      "sha256": "1ea796e9a8c6f7ae5f6f9502c0fb075a479b1aa74b8cc49ac71347621eea0b38",
+      "manifest": {
+        "schema": 2,
+        "source": "8fa0b28123833f0422962b79aad490cd081a81d8",
+        "system": "Windows",
+        "config": "Release",
+        "files": {
+          "assets/environments/CC0-1.0.txt": {
+            "bytes": 6533,
+            "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+          },
+          "assets/environments/SOURCE.md": {
+            "bytes": 721,
+            "sha256": "ca5bfac72279f39107ca908b105565c4bf5cfa6d51d9e89a809eaf126eef572e"
+          },
+          "assets/environments/studio_small_09_1k.hdr": {
+            "bytes": 1615248,
+            "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45"
+          },
+          "assets/licenses/Apache-2.0.txt": {
+            "bytes": 11560,
+            "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+          },
+          "assets/licenses/CC0-1.0.txt": {
+            "bytes": 7169,
+            "sha256": "f4e7f373b9b996950337e8d41a4a2939c2d90b7725e9baf3d5084a22717ad328"
+          },
+          "assets/licenses/cgltf.txt": {
+            "bytes": 1066,
+            "sha256": "f619925f80ef862497aaf8e8155ef218fa6a2190055129523ca3df9119a9ba95"
+          },
+          "assets/licenses/GLFW.md": {
+            "bytes": 904,
+            "sha256": "149704059b5d0bf551637e50042dd4de9c2cae921021f6636298911e3a5f9462"
+          },
+          "assets/licenses/GLM.txt": {
+            "bytes": 2865,
+            "sha256": "62d2d642c7d054d4fb4c9b42faad617d6c88fcd91e317f8035aa9f277cc159c3"
+          },
+          "assets/licenses/ImGui.txt": {
+            "bytes": 1083,
+            "sha256": "c80c5789748d955c4a650562baa0d750494e2c7128c2ca66aaebe2e3c4e198bf"
+          },
+          "assets/licenses/LICENSE": {
+            "bytes": 3077,
+            "sha256": "ec2b8bbf86d22622b9bbadf36a6cb7032c0f5b8c4a1766d4db05bf41b4dc451d"
+          },
+          "assets/licenses/mikktspace.h": {
+            "bytes": 8209,
+            "sha256": "17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0"
+          },
+          "assets/licenses/MSVC-Runtime.txt": {
+            "bytes": 395,
+            "sha256": "ddaacd0620d8003c78acb10ed4675774b981f023e59952d208d30b6dee5ddca7"
+          },
+          "assets/licenses/stb.txt": {
+            "bytes": 2588,
+            "sha256": "eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7"
+          },
+          "assets/models/diagnostic/channels.png": {
+            "bytes": 86,
+            "sha256": "30166a4ecacc9093784b3064eed7bca6dd83cd2cc23456e156eb8dbe24b5c4ad"
+          },
+          "assets/models/diagnostic/diagnostic.bin": {
+            "bytes": 416,
+            "sha256": "38d5c371a9a7e15d27f5fee86999cf0a8220719b2061a09917780402b9fe86e2"
+          },
+          "assets/models/diagnostic/diagnostic.glb": {
+            "bytes": 3232,
+            "sha256": "2919beaaa600793ad1fc13f27ec7283f4901f7bc903197624dfa7469e44cf163"
+          },
+          "assets/models/diagnostic/diagnostic.gltf": {
+            "bytes": 4740,
+            "sha256": "0f01469059bceac459e17b12d87ea6207dd9665880a3c7aa9f8698d0e80ad148"
+          },
+          "assets/models/diagnostic/diagonal.png": {
+            "bytes": 73,
+            "sha256": "bbeada582c0f88454a310e3463de9a5b8238222af21e0a40051ceaffb7754358"
+          },
+          "assets/models/diagnostic/flat.png": {
+            "bytes": 73,
+            "sha256": "5b2e811855bb2bdd40c984c48b4c8354b248add438a2229dd3458054fe2e0a9a"
+          },
+          "assets/models/diagnostic/gray.jpg": {
+            "bytes": 137,
+            "sha256": "9c2cd5b056a60ad9c094ae985cff6151124767e505907d81d8e28c211a6b9b95"
+          },
+          "assets/models/diagnostic/normal.png": {
+            "bytes": 86,
+            "sha256": "8c027a6ad0d5216f5ee9ee1a2a3358faf66680a0f14e919ed30d6e322c27c4d6"
+          },
+          "assets/models/diagnostic/seam.bin": {
+            "bytes": 368,
+            "sha256": "3766eb7a13e1e928a45ab22eff5f20157510f726d13ed3a58fcb1bbb469c1cbe"
+          },
+          "assets/models/diagnostic/seam.glb": {
+            "bytes": 2056,
+            "sha256": "ff0e3bf8387fa19f5e44bd981ffe5aaad24179e153361485fb53cdc17f2c2bd8"
+          },
+          "assets/models/diagnostic/seam.gltf": {
+            "bytes": 2515,
+            "sha256": "c676b96e83d03d704cf391584d6c785e79efe7952da28b91986766e5ce6d63a8"
+          },
+          "assets/models/diagnostic/varying.bin": {
+            "bytes": 148,
+            "sha256": "4a8d1a1043a2d476b0557563c6c0ecc75e2ca650c46c1fa42011cf19147eaeab"
+          },
+          "assets/models/diagnostic/varying.gltf": {
+            "bytes": 1699,
+            "sha256": "9aecd4e8948472548d3d95980e415951809f6ee27d63cf7a0eb12ea4210fbf1f"
+          },
+          "assets/models/WaterBottle/CC0-1.0.txt": {
+            "bytes": 6533,
+            "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+          },
+          "assets/models/WaterBottle/Upstream-README.md": {
+            "bytes": 1004,
+            "sha256": "4ddb88bb6b835ab1b658041f1c5391b5b2128be65725d1ef84b1e434d818eb1c"
+          },
+          "assets/models/WaterBottle/WaterBottle.glb": {
+            "bytes": 8966700,
+            "sha256": "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b"
+          },
+          "assets/shaders/environment_background.frag": {
+            "bytes": 501,
+            "sha256": "a0040fd70eb63d5d5f57cce7f7d49941b70b5758bca78c015cea4b10c78c4eac"
+          },
+          "assets/shaders/geometry.frag": {
+            "bytes": 459,
+            "sha256": "1ea6cb1e2fb10e007356de69dccf5a972d3a8fcbb05b7a5494197e8271fc688f"
+          },
+          "assets/shaders/geometry.vert": {
+            "bytes": 506,
+            "sha256": "848d817d9deb54175e08ca0f1a09e597afd014f7fab58d7d0baa6551e10a5041"
+          },
+          "assets/shaders/ibl_bake.frag": {
+            "bytes": 3792,
+            "sha256": "b8f019c5334e75ac33de521c26cbed9f0633efe2ea7236f86ff83f61376e4454"
+          },
+          "assets/shaders/ibl_bake.vert": {
+            "bytes": 153,
+            "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+          },
+          "assets/shaders/material.frag": {
+            "bytes": 9494,
+            "sha256": "83926d49ab055120b22de8a7dfb2e409ade594da5f7c43722c5f7e99639bee61"
+          },
+          "assets/shaders/material.vert": {
+            "bytes": 1183,
+            "sha256": "4a5c9d31b63a41fd659b31778055d7d663215964f3e9d51c1ebaa47533886a06"
+          },
+          "assets/shaders/motion_view.frag": {
+            "bytes": 663,
+            "sha256": "5f2373a46fa36fd0ca8b6b9fca74d909c517392113b09637082d37cff8e65ddf"
+          },
+          "assets/shaders/present.frag": {
+            "bytes": 480,
+            "sha256": "bd02e8be47ed6bfc6d62ac25ab2d54e71e3eb51659a4e2605422ff7c53051d86"
+          },
+          "assets/shaders/present.vert": {
+            "bytes": 153,
+            "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+          },
+          "assets/shaders/shadow_depth.frag": {
+            "bytes": 118,
+            "sha256": "2daf90658bf1e2d71933bf2d4dbf3728ab1dfe1506a6190117514bff8d0c57ec"
+          },
+          "assets/shaders/shadow_depth.vert": {
+            "bytes": 172,
+            "sha256": "8592fcfcbe0a648a227b2435f3042157320a5cdf5b0d462e5e357d054c14f2e6"
+          },
+          "assets/shaders/shadow_preview.frag": {
+            "bytes": 206,
+            "sha256": "6a2ac5cf98ff3ddab7530b4065f771b9e73a780d48c4b5a6a5c5f39214bf9318"
+          },
+          "assets/shaders/temporal_reasons.frag": {
+            "bytes": 625,
+            "sha256": "49438c3a7aead286b7c6ce1ba148ce584f1c8d32885e66713efd9acb704a9d54"
+          },
+          "assets/shaders/temporal_resolve.frag": {
+            "bytes": 5527,
+            "sha256": "21dad86bff60364414260ae4ba80a9f2f0645124474384fa523e575ed8a36dd0"
+          },
+          "assets/shaders/triangle.frag": {
+            "bytes": 135,
+            "sha256": "1d1994878f1128051d5239d183f8b97678a01e7c599eaa43a2d6b5fe746b28c4"
+          },
+          "assets/shaders/triangle.vert": {
+            "bytes": 201,
+            "sha256": "66f870c91b3e499812b3eafc9d686bb462530f23014530b48316ff4639e2988b"
+          },
+          "concrt140.dll": {
+            "bytes": 324208,
+            "sha256": "2405355f0a58067b258f8df33c327e3a3d716eaac5a3a5aebb757842d85bd376"
+          },
+          "msvcp140.dll": {
+            "bytes": 557728,
+            "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
+          },
+          "msvcp140_1.dll": {
+            "bytes": 35952,
+            "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d"
+          },
+          "msvcp140_2.dll": {
+            "bytes": 280200,
+            "sha256": "3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9"
+          },
+          "msvcp140_atomic_wait.dll": {
+            "bytes": 50304,
+            "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479"
+          },
+          "msvcp140_codecvt_ids.dll": {
+            "bytes": 31872,
+            "sha256": "f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18"
+          },
+          "pbr_renderlab.exe": {
+            "bytes": 1400832,
+            "sha256": "2ee1d632d2d7037c37b9309edd7f3fcaa92a304f0a6daf9224e2d9ea9f05b137"
+          },
+          "RUN_PACKAGE.md": {
+            "bytes": 2840,
+            "sha256": "b75ec0974a7d60932109c7a727d49b25b909e1c70e904240ba4153ed246acd0d"
+          },
+          "vcruntime140.dll": {
+            "bytes": 124544,
+            "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+          },
+          "vcruntime140_1.dll": {
+            "bytes": 49792,
+            "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+          }
+        },
+        "provenance": {
+          "build": {
+            "source": "8fa0b28123833f0422962b79aad490cd081a81d8",
+            "config": "Release",
+            "compiler": "MSVC 19.44.35230.0",
+            "fetchcontent_trees": {
+              "glfw": "a3d7d74b18df05ec1978709985b19bb8243ca962c3ecff1d530ea1cba0f2f36d",
+              "glm": "e559e06c3a5b974b2aa583a931a01d766c07bf10a11e7f6700c73c90c7243f08",
+              "imgui": "08fab3f610b108a47398b9040d055d98a457629425b92a62a44d19c18ea55b5c"
+            },
+            "outputs": {
+              "pbr_renderlab.exe": "2ee1d632d2d7037c37b9309edd7f3fcaa92a304f0a6daf9224e2d9ea9f05b137",
+              "msvcp140.dll": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+              "msvcp140_1.dll": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d",
+              "msvcp140_2.dll": "3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9",
+              "msvcp140_atomic_wait.dll": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479",
+              "msvcp140_codecvt_ids.dll": "f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18",
+              "vcruntime140_1.dll": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
+              "vcruntime140.dll": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+              "concrt140.dll": "2405355f0a58067b258f8df33c327e3a3d716eaac5a3a5aebb757842d85bd376"
+            }
+          },
+          "tracked": {
+            "RUN_PACKAGE.md": {
+              "git_path": "docs/RUN_PACKAGE.md",
+              "comparison": "lf",
+              "sha256": "6257ee091515b2a057a86cf054dd250b5fe72a2369b4460b8b98b471f538f525"
+            },
+            "assets/licenses/cgltf.txt": {
+              "git_path": "third_party/cgltf/LICENSE",
+              "comparison": "lf",
+              "sha256": "f619925f80ef862497aaf8e8155ef218fa6a2190055129523ca3df9119a9ba95"
+            },
+            "assets/licenses/stb.txt": {
+              "git_path": "third_party/stb/LICENSE",
+              "comparison": "lf",
+              "sha256": "eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7"
+            },
+            "assets/licenses/mikktspace.h": {
+              "git_path": "third_party/mikktspace/mikktspace.h",
+              "comparison": "bytes",
+              "sha256": "17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0"
+            },
+            "assets/licenses/LICENSE": {
+              "git_path": "third_party/glad/LICENSE",
+              "comparison": "lf",
+              "sha256": "cbb325cd4ac5bd06717ffa34a322b984f9d285e4c67c8ca1b7380d6ef08c2a77"
+            },
+            "assets/licenses/CC0-1.0.txt": {
+              "git_path": "third_party/glad/CC0-1.0.txt",
+              "comparison": "lf",
+              "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+            },
+            "assets/licenses/Apache-2.0.txt": {
+              "git_path": "third_party/glad/Apache-2.0.txt",
+              "comparison": "lf",
+              "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+            },
+            "assets/licenses/MSVC-Runtime.txt": {
+              "git_path": "docs/MSVC-Runtime.txt",
+              "comparison": "lf",
+              "sha256": "76893e4e3885b0fe08a97d7cba1991a8306260f6f12d3d033a8c01e072042b11"
+            },
+            "assets/environments/CC0-1.0.txt": {
+              "git_path": "assets/environments/CC0-1.0.txt",
+              "comparison": "lf",
+              "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+            },
+            "assets/environments/SOURCE.md": {
+              "git_path": "assets/environments/SOURCE.md",
+              "comparison": "lf",
+              "sha256": "86ec7f049401295db76ea6a101a875ffa8b0b63fe2eca3bff7b02ed3d4d03549"
+            },
+            "assets/environments/studio_small_09_1k.hdr": {
+              "git_path": "assets/environments/studio_small_09_1k.hdr",
+              "comparison": "bytes",
+              "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45"
+            },
+            "assets/models/WaterBottle/CC0-1.0.txt": {
+              "git_path": "assets/models/WaterBottle/CC0-1.0.txt",
+              "comparison": "lf",
+              "sha256": "a43fc2004d1e073f1107a1f6146664d08dae6cea93cb828742a4bec6da828e91"
+            },
+            "assets/models/WaterBottle/Upstream-README.md": {
+              "git_path": "assets/models/WaterBottle/Upstream-README.md",
+              "comparison": "lf",
+              "sha256": "4ddb88bb6b835ab1b658041f1c5391b5b2128be65725d1ef84b1e434d818eb1c"
+            },
+            "assets/models/WaterBottle/WaterBottle.glb": {
+              "git_path": "assets/models/WaterBottle/WaterBottle.glb",
+              "comparison": "bytes",
+              "sha256": "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b"
+            },
+            "assets/models/diagnostic/channels.png": {
+              "git_path": "assets/models/diagnostic/channels.png",
+              "comparison": "bytes",
+              "sha256": "30166a4ecacc9093784b3064eed7bca6dd83cd2cc23456e156eb8dbe24b5c4ad"
+            },
+            "assets/models/diagnostic/diagnostic.bin": {
+              "git_path": "assets/models/diagnostic/diagnostic.bin",
+              "comparison": "bytes",
+              "sha256": "38d5c371a9a7e15d27f5fee86999cf0a8220719b2061a09917780402b9fe86e2"
+            },
+            "assets/models/diagnostic/diagnostic.glb": {
+              "git_path": "assets/models/diagnostic/diagnostic.glb",
+              "comparison": "bytes",
+              "sha256": "2919beaaa600793ad1fc13f27ec7283f4901f7bc903197624dfa7469e44cf163"
+            },
+            "assets/models/diagnostic/diagnostic.gltf": {
+              "git_path": "assets/models/diagnostic/diagnostic.gltf",
+              "comparison": "bytes",
+              "sha256": "0f01469059bceac459e17b12d87ea6207dd9665880a3c7aa9f8698d0e80ad148"
+            },
+            "assets/models/diagnostic/diagonal.png": {
+              "git_path": "assets/models/diagnostic/diagonal.png",
+              "comparison": "bytes",
+              "sha256": "bbeada582c0f88454a310e3463de9a5b8238222af21e0a40051ceaffb7754358"
+            },
+            "assets/models/diagnostic/flat.png": {
+              "git_path": "assets/models/diagnostic/flat.png",
+              "comparison": "bytes",
+              "sha256": "5b2e811855bb2bdd40c984c48b4c8354b248add438a2229dd3458054fe2e0a9a"
+            },
+            "assets/models/diagnostic/gray.jpg": {
+              "git_path": "assets/models/diagnostic/gray.jpg",
+              "comparison": "bytes",
+              "sha256": "9c2cd5b056a60ad9c094ae985cff6151124767e505907d81d8e28c211a6b9b95"
+            },
+            "assets/models/diagnostic/normal.png": {
+              "git_path": "assets/models/diagnostic/normal.png",
+              "comparison": "bytes",
+              "sha256": "8c027a6ad0d5216f5ee9ee1a2a3358faf66680a0f14e919ed30d6e322c27c4d6"
+            },
+            "assets/models/diagnostic/seam.bin": {
+              "git_path": "assets/models/diagnostic/seam.bin",
+              "comparison": "bytes",
+              "sha256": "3766eb7a13e1e928a45ab22eff5f20157510f726d13ed3a58fcb1bbb469c1cbe"
+            },
+            "assets/models/diagnostic/seam.glb": {
+              "git_path": "assets/models/diagnostic/seam.glb",
+              "comparison": "bytes",
+              "sha256": "ff0e3bf8387fa19f5e44bd981ffe5aaad24179e153361485fb53cdc17f2c2bd8"
+            },
+            "assets/models/diagnostic/seam.gltf": {
+              "git_path": "assets/models/diagnostic/seam.gltf",
+              "comparison": "bytes",
+              "sha256": "c676b96e83d03d704cf391584d6c785e79efe7952da28b91986766e5ce6d63a8"
+            },
+            "assets/models/diagnostic/varying.bin": {
+              "git_path": "assets/models/diagnostic/varying.bin",
+              "comparison": "bytes",
+              "sha256": "4a8d1a1043a2d476b0557563c6c0ecc75e2ca650c46c1fa42011cf19147eaeab"
+            },
+            "assets/models/diagnostic/varying.gltf": {
+              "git_path": "assets/models/diagnostic/varying.gltf",
+              "comparison": "bytes",
+              "sha256": "9aecd4e8948472548d3d95980e415951809f6ee27d63cf7a0eb12ea4210fbf1f"
+            },
+            "assets/shaders/environment_background.frag": {
+              "git_path": "assets/shaders/environment_background.frag",
+              "comparison": "bytes",
+              "sha256": "a0040fd70eb63d5d5f57cce7f7d49941b70b5758bca78c015cea4b10c78c4eac"
+            },
+            "assets/shaders/geometry.frag": {
+              "git_path": "assets/shaders/geometry.frag",
+              "comparison": "bytes",
+              "sha256": "1ea6cb1e2fb10e007356de69dccf5a972d3a8fcbb05b7a5494197e8271fc688f"
+            },
+            "assets/shaders/geometry.vert": {
+              "git_path": "assets/shaders/geometry.vert",
+              "comparison": "bytes",
+              "sha256": "848d817d9deb54175e08ca0f1a09e597afd014f7fab58d7d0baa6551e10a5041"
+            },
+            "assets/shaders/ibl_bake.frag": {
+              "git_path": "assets/shaders/ibl_bake.frag",
+              "comparison": "bytes",
+              "sha256": "b8f019c5334e75ac33de521c26cbed9f0633efe2ea7236f86ff83f61376e4454"
+            },
+            "assets/shaders/ibl_bake.vert": {
+              "git_path": "assets/shaders/ibl_bake.vert",
+              "comparison": "bytes",
+              "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+            },
+            "assets/shaders/material.frag": {
+              "git_path": "assets/shaders/material.frag",
+              "comparison": "bytes",
+              "sha256": "83926d49ab055120b22de8a7dfb2e409ade594da5f7c43722c5f7e99639bee61"
+            },
+            "assets/shaders/material.vert": {
+              "git_path": "assets/shaders/material.vert",
+              "comparison": "bytes",
+              "sha256": "4a5c9d31b63a41fd659b31778055d7d663215964f3e9d51c1ebaa47533886a06"
+            },
+            "assets/shaders/motion_view.frag": {
+              "git_path": "assets/shaders/motion_view.frag",
+              "comparison": "bytes",
+              "sha256": "5f2373a46fa36fd0ca8b6b9fca74d909c517392113b09637082d37cff8e65ddf"
+            },
+            "assets/shaders/present.frag": {
+              "git_path": "assets/shaders/present.frag",
+              "comparison": "bytes",
+              "sha256": "bd02e8be47ed6bfc6d62ac25ab2d54e71e3eb51659a4e2605422ff7c53051d86"
+            },
+            "assets/shaders/present.vert": {
+              "git_path": "assets/shaders/present.vert",
+              "comparison": "bytes",
+              "sha256": "396dfc87b9d1f0e3ce6f30c4b9866484827a8f417b5ffd5d59461106e4c5e1d5"
+            },
+            "assets/shaders/shadow_depth.frag": {
+              "git_path": "assets/shaders/shadow_depth.frag",
+              "comparison": "bytes",
+              "sha256": "2daf90658bf1e2d71933bf2d4dbf3728ab1dfe1506a6190117514bff8d0c57ec"
+            },
+            "assets/shaders/shadow_depth.vert": {
+              "git_path": "assets/shaders/shadow_depth.vert",
+              "comparison": "bytes",
+              "sha256": "8592fcfcbe0a648a227b2435f3042157320a5cdf5b0d462e5e357d054c14f2e6"
+            },
+            "assets/shaders/shadow_preview.frag": {
+              "git_path": "assets/shaders/shadow_preview.frag",
+              "comparison": "bytes",
+              "sha256": "6a2ac5cf98ff3ddab7530b4065f771b9e73a780d48c4b5a6a5c5f39214bf9318"
+            },
+            "assets/shaders/temporal_reasons.frag": {
+              "git_path": "assets/shaders/temporal_reasons.frag",
+              "comparison": "bytes",
+              "sha256": "49438c3a7aead286b7c6ce1ba148ce584f1c8d32885e66713efd9acb704a9d54"
+            },
+            "assets/shaders/temporal_resolve.frag": {
+              "git_path": "assets/shaders/temporal_resolve.frag",
+              "comparison": "bytes",
+              "sha256": "21dad86bff60364414260ae4ba80a9f2f0645124474384fa523e575ed8a36dd0"
+            },
+            "assets/shaders/triangle.frag": {
+              "git_path": "assets/shaders/triangle.frag",
+              "comparison": "bytes",
+              "sha256": "1d1994878f1128051d5239d183f8b97678a01e7c599eaa43a2d6b5fe746b28c4"
+            },
+            "assets/shaders/triangle.vert": {
+              "git_path": "assets/shaders/triangle.vert",
+              "comparison": "bytes",
+              "sha256": "66f870c91b3e499812b3eafc9d686bb462530f23014530b48316ff4639e2988b"
+            }
+          }
+        },
+        "architecture": "x64"
+      }
+    },
+    "added": [],
+    "removed": [],
+    "changed": [
+      "pbr_renderlab.exe"
+    ]
+  }
+}

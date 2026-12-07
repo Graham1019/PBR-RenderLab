@@ -61,10 +61,10 @@ int parseCount(const fs::path& argument, std::string_view flag) {
 
 Options parseOptions(std::span<const fs::path> args) {
     Options options;
-    bool hasFrames = false;
+    bool hasFrames = false, hasAA = false;
     bool hasScene = false;
     bool hasExposure = false;
-    bool hasWarmup = false, hasSamples = false;
+    bool hasWarmup = false, hasSamples = false, hasScope = false;
     bool hasShadowSize = false, hasShadowFilter = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto flag = utf8Text(args[i]);
@@ -78,9 +78,17 @@ Options parseOptions(std::span<const fs::path> args) {
             if (options.benchmark || ++i == args.size()) throw std::invalid_argument("Expected one --benchmark PRESET");
             const auto preset = utf8Text(args[i]);
             if (preset != "direct" && preset != "ibl" && preset != "shadow-hard" &&
-                preset != "shadow-pcf" && preset != "shadow-high")
+                preset != "shadow-pcf" && preset != "shadow-high" && preset != "temporal-off" &&
+                preset != "temporal-motion" && preset != "temporal-taa")
                 throw std::invalid_argument("Unknown benchmark preset: " + preset);
             options.benchmark = preset;
+        } else if (flag == "--scope") {
+            if (hasScope || ++i == args.size()) throw std::invalid_argument("Expected one --scope RANGE");
+            const auto scope = utf8Text(args[i]);
+            if (scope != "total" && scope != "scene" && scope != "resolve" && scope != "present")
+                throw std::invalid_argument("--scope expects total, scene, resolve or present");
+            options.benchmarkScope = scope;
+            hasScope = true;
         } else if (flag == "--warmup" || flag == "--samples") {
             auto& seen = flag == "--warmup" ? hasWarmup : hasSamples;
             if (seen || ++i == args.size()) throw std::invalid_argument("Expected one count for " + flag);
@@ -88,6 +96,49 @@ Options parseOptions(std::span<const fs::path> args) {
             if (count > 100000) throw std::invalid_argument(flag + " exceeds 100000 frames");
             (flag == "--warmup" ? options.warmup : options.samples) = count;
             seen = true;
+        } else if (flag == "--no-history-clip") {
+            options.historyClip = false;
+        } else if (flag == "--taa" || flag == "--aa") {
+            if (hasAA) throw std::invalid_argument("Choose one AA mode");
+            hasAA = true;
+            if (flag == "--taa") options.aa = AaMode::Taa;
+            else {
+                if (++i == args.size()) throw std::invalid_argument("--aa needs off, jitter-only or taa");
+                const auto mode = utf8Text(args[i]);
+                if (mode == "taa") options.aa = AaMode::Taa;
+                else if (mode == "jitter-only") options.aa = AaMode::JitterOnly;
+                else if (mode != "off") throw std::invalid_argument("Unknown AA mode: " + mode);
+            }
+        } else if (flag == "--motion-view") {
+            if (++i == args.size()) throw std::invalid_argument("--motion-view needs velocity, validity or rejection");
+            const auto key = utf8Text(args[i]);
+            if (key == "velocity") options.temporalView = TemporalView::Velocity;
+            else if (key == "rejection") options.temporalView = TemporalView::Rejection;
+            else if (key == "validity") options.temporalView = TemporalView::Validity;
+            else throw std::invalid_argument("--motion-view needs velocity, validity or rejection");
+        } else if (flag == "--still") {
+            options.still = true;
+        } else if (flag == "--camera-track") {
+            options.cameraTrack = true;
+        } else if (flag == "--cut-frame") {
+            if (++i == args.size()) throw std::invalid_argument("--cut-frame needs a one-based index");
+            options.cutFrame = parseCount(args[i], flag);
+        } else if (flag == "--sequence") {
+            if (options.sequence || ++i == args.size() || args[i].empty() || utf8Text(args[i]).starts_with("--"))
+                throw std::invalid_argument("--sequence needs a new output directory");
+            options.sequence = args[i];
+        } else if (flag == "--run-frames") {
+            if (++i == args.size()) throw std::invalid_argument("--run-frames needs a frame count");
+            options.runFrames = parseCount(args[i], flag);
+        } else if (flag == "--extent") {
+            if (++i == args.size()) throw std::invalid_argument("--extent needs WIDTHxHEIGHT");
+            const auto arg = utf8Text(args[i]);
+            const auto sep = arg.find('x');
+            if (sep == std::string::npos) throw std::invalid_argument("--extent needs WIDTHxHEIGHT");
+            options.pixelWidth = parseCount(arg.substr(0, sep), flag);
+            options.pixelHeight = parseCount(arg.substr(sep+1), flag);
+            if (options.pixelWidth > 8192 || options.pixelHeight > 8192)
+                throw std::invalid_argument("--extent exceeds 8192 pixels per dimension");
         } else if (flag == "--smoke") {
             options.smoke = true;
         } else if (flag == "--receiver-pose") {
@@ -123,8 +174,9 @@ Options parseOptions(std::span<const fs::path> args) {
             if (scene == "geometry") options.scene = Scene::Geometry;
             else if (scene == "triangle") options.scene = Scene::Triangle;
             else if (scene == "assets") options.scene = Scene::Assets;
+            else if (scene == "temporal") options.scene = Scene::Temporal;
             else if (scene == "pbr") options.scene = Scene::Pbr;
-            else throw std::invalid_argument("--scene expects pbr, assets, geometry or triangle");
+            else throw std::invalid_argument("--scene expects temporal, pbr, assets, geometry or triangle");
             hasScene = true;
         } else if (flag == "--frames") {
             if (hasFrames || i + 1 == args.size()) {
@@ -162,8 +214,17 @@ Options parseOptions(std::span<const fs::path> args) {
             throw std::invalid_argument("Unknown argument '" + flag + "'");
         }
     }
+    const bool customTimeline = !options.historyClip || options.sequence || options.cutFrame || hasAA || options.still || options.cameraTrack || options.runFrames ||
+        options.pixelWidth || options.temporalView != TemporalView::Color;
+    if (customTimeline && (options.memoryCheck || options.benchmark || options.receiverPose))
+        throw std::invalid_argument("Experiment and receiver fixtures use fixed settings");
+    if (options.runFrames && options.smoke) throw std::invalid_argument("Choose --run-frames or --smoke");
     if (!options.benchmark && (hasWarmup || hasSamples || options.output))
         throw std::invalid_argument("--warmup, --samples and --output require --benchmark");
+    const bool temporalBenchmark = options.benchmark && options.benchmark->starts_with("temporal-");
+    if (hasScope && !temporalBenchmark) throw std::invalid_argument("--scope requires a temporal benchmark");
+    if (options.benchmarkScope == "resolve" && options.benchmark != "temporal-taa")
+        throw std::invalid_argument("The resolve pass requires --benchmark temporal-taa");
     if (options.benchmark || options.memoryCheck) {
         if (hasScene || options.view || options.model || options.ibl || options.shadow || hasShadowSize ||
             hasShadowFilter || hasExposure || !options.normalMap || options.capture || options.smoke || hasFrames || options.receiverPose ||
@@ -172,8 +233,13 @@ Options parseOptions(std::span<const fs::path> args) {
         if (options.benchmark) {
             if (!options.output || (options.output->extension() != ".json" && options.output->extension() != ".csv"))
                 throw std::invalid_argument("--benchmark requires --output FILE.json or FILE.csv");
-            options.scene = Scene::Pbr;
             options.view = "lit";
+            if (temporalBenchmark) {
+                options.scene = Scene::Temporal;
+                options.aa = *options.benchmark == "temporal-taa" ? AaMode::Taa : AaMode::Off;
+                return options;
+            }
+            options.scene = Scene::Pbr;
             options.ibl = *options.benchmark != "direct";
             options.shadow = true; // Keep the receiver in every performance preset.
             options.shadowFilter = *options.benchmark == "shadow-hard" ? ShadowFilter::Hard :
@@ -186,7 +252,27 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("Shadow settings require --shadow");
     if (!hasScene && (options.model || options.view)) options.scene = Scene::Assets;
     if (!hasScene && (options.ibl || options.shadow) && !options.model && !options.view) options.scene = Scene::Pbr;
-    if ((options.ibl || options.shadow) && options.scene != Scene::Pbr && options.scene != Scene::Assets)
+    const bool motionPreview = options.temporalView != TemporalView::Color;
+    if (!hasScene && (hasAA || motionPreview) && !options.model && !options.view) options.scene = Scene::Pbr;
+    if (!hasAA && (options.scene == Scene::Temporal || options.temporalView == TemporalView::Rejection))
+        options.aa = AaMode::Taa;
+    if (options.temporalView == TemporalView::Rejection && options.aa != AaMode::Taa)
+        throw std::invalid_argument("The history rejection preview requires TAA");
+    if (!options.historyClip && options.aa != AaMode::Taa)
+        throw std::invalid_argument("--no-history-clip requires TAA");
+    if ((options.aa != AaMode::Off || motionPreview) && !options.view) options.view = "lit";
+    const bool materialScene = options.scene == Scene::Pbr || options.scene == Scene::Assets || options.scene == Scene::Temporal;
+    if (options.sequence && (options.scene != Scene::Temporal || !options.runFrames ||
+        (options.view && options.view != "lit") || options.shadowPreview || options.view == "shadow-depth"))
+        throw std::invalid_argument("--sequence requires --scene temporal --run-frames N in Lit");
+    if (options.cutFrame && options.scene != Scene::Temporal)
+        throw std::invalid_argument("--cut-frame requires --scene temporal");
+    if (hasAA && !materialScene) throw std::invalid_argument("AA requires a material scene");
+    if (options.temporalView != TemporalView::Color && !materialScene)
+        throw std::invalid_argument("Motion diagnostics require a material scene");
+    if ((options.still || options.cameraTrack) && options.scene != Scene::Temporal)
+        throw std::invalid_argument("The deterministic timeline requires --scene temporal");
+    if ((options.ibl || options.shadow) && !materialScene)
         throw std::invalid_argument("--ibl and --shadow require a material scene");
     if ((options.view == "ibl-diffuse" || options.view == "ibl-specular") && !options.ibl)
         throw std::invalid_argument("IBL component views require --ibl");
@@ -200,8 +286,8 @@ Options parseOptions(std::span<const fs::path> args) {
         throw std::invalid_argument("--no-normal-map requires the assets scene");
     if (options.model && options.scene != Scene::Assets)
         throw std::invalid_argument("--model requires the assets scene");
-    if ((options.view || hasExposure) && options.scene != Scene::Assets && options.scene != Scene::Pbr)
-        throw std::invalid_argument("--view and --ev require the assets or pbr scene");
+    if ((options.view || hasExposure) && !materialScene)
+        throw std::invalid_argument("--view and --ev require a material scene");
     if (options.capture && !options.smoke)
         throw std::invalid_argument("--capture requires --smoke");
     if (options.receiverPose && (!options.smoke || options.scene != Scene::Pbr || !options.shadow ||
