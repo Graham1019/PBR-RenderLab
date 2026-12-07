@@ -129,6 +129,10 @@ def main():
             check_native_trace(trace)
             run_command([str(exe.with_name("renderlab_window_temporal_retry"))], directory, output,
                         "allocation-retry", 0, ["macOS temporal allocation retry PASS"])
+            for case in ("B01", "B02", "B03", "B04", "B05"):
+                name = "budget-cut-" + case
+                run_command([str(exe.with_name("renderlab_window_temporal_budget_cut")), case, str(output / name)],
+                            directory, output, name, 0, [case + " budget recovery and subsequent accumulation PASS"])
             for view in ("lit", "base", "diffuse"):
                 run_command([str(exe.with_name("renderlab_window_temporal_freeze")), view], directory, output,
                             "freeze-" + view, 0, ["macOS freeze pixels " + view + " PASS"])

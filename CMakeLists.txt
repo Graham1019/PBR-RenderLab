@@ -90,7 +90,8 @@ include(cmake/Install.cmake)
 
 if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-        foreach(probe IN ITEMS window_close window_resize window_temporal_edits window_temporal_freeze window_temporal_retry)
+        foreach(probe IN ITEMS window_close window_resize window_temporal_edits window_temporal_freeze window_temporal_retry
+                               window_temporal_budget_cut)
             add_executable(renderlab_${probe} tests/${probe}_macos.mm)
             set_target_properties(renderlab_${probe} PROPERTIES OBJCXX_STANDARD 20
                 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF RUNTIME_OUTPUT_DIRECTORY "${runtime_dir}")
@@ -101,6 +102,7 @@ if(BUILD_TESTING)
         target_link_libraries(renderlab_window_temporal_edits PRIVATE renderlab_imgui)
         target_link_libraries(renderlab_window_temporal_freeze PRIVATE renderlab_imgui renderlab_glad)
         target_link_libraries(renderlab_window_temporal_retry PRIVATE renderlab_imgui renderlab_glad)
+        target_link_libraries(renderlab_window_temporal_budget_cut PRIVATE renderlab_imgui renderlab_glad)
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_test(NAME temporal.contract COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/temporal_contract.py")

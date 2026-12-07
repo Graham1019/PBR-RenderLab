@@ -409,6 +409,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
     std::optional<TemporalResolver> resolver;
     AaMode aa = options.aa;
     unsigned age = 0;
+    bool pendingCameraCut = false;
     std::optional<unsigned> displayedPhase; // One-based, from the last completed jittered scene draw.
     const char* resetReason = "startup";
     float historyWeight = .88f;
@@ -624,6 +625,8 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
                 }
             }
             if (failedTarget) {
+                // The retained history still predates this cut. Defer its reset until a motion frame commits.
+                if (cameraCut) pendingCameraCut = true;
                 beginSceneFrame(size);
                 if (hdr.format() == GL_RGBA8) presentData();
                 else if (hdr.color()) presenter->drawColor(hdr.hasHistory() ? hdr.historyColor() : hdr.color(),
@@ -648,7 +651,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         const char* invalidate = nullptr;
         if (restoring) invalidate = "drawable restored";
         else if (previousAa != aa || previousPreview != temporalView) invalidate = "AA / diagnostic view";
-        else if (cameraCut) invalidate = "camera cut";
+        else if (cameraCut || (motion && pendingCameraCut)) invalidate = "camera cut";
         else if (currentRevision != revision) invalidate = "scene controls or camera reset";
         else if (!(previousIbl == ibl) || !(previousShadow == shadow)) invalidate = "lighting / shadow settings";
         else if (previousWeight != historyWeight || previousClip != clipHistory) invalidate = "resolve parameters";
@@ -772,6 +775,7 @@ void drawFrames(GLFWwindow* window, const std::filesystem::path& assets, const D
         if (resolve) hdr.commitHistory();
         if (motion) {
             frame.commit();
+            pendingCameraCut = false;
             ++age;
         }
         motionValid = motion;
